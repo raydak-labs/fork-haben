@@ -65,6 +65,12 @@ export function dienstwagenBestandteile(d: LohnDienstwagen): Bestandteil[] {
   return zeilen;
 }
 
+/** Sachbezug Dienstwagen, mit dem ein Monat nach den Stammdaten zu rechnen ist; 0, wenn der Wagen dann nicht überlassen ist */
+export function dienstwagenMonatswert(d: LohnDienstwagen | null | undefined, monat: { erster: string; letzter: string }): Cents {
+  const wagen = dienstwagenImMonat(d, monat);
+  return wagen ? sachbezugKfzAus(dienstwagenBestandteile(wagen)) : 0;
+}
+
 /** Sachbezug Dienstwagen einer Abrechnung: die Summe ihrer so gekennzeichneten Bezüge; 0 ohne Dienstwagen */
 export const sachbezugKfzAus = (bestandteile: readonly Bestandteil[]): Cents =>
   bestandteile.reduce((summe, b) => (b.sachbezug === "kfz" ? summe + b.betrag : summe), 0);

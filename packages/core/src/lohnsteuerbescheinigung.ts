@@ -14,8 +14,8 @@ import type { Bundesland } from "./steuernummer.ts";
  * und den Elementen der Schnittstelle Lohnsteuerbescheinigung 2025 (lstb202501.xsd im ERiC-Paket).
  *
  * Bescheinigt werden nur Fälle, die Haben abrechnet; was darüber hinausginge, ist „nicht unterstützt“ statt still falsch:
- * - Zeile 3 ist der steuerpflichtige Arbeitslohn der Abrechnungen (Sachbezüge, sonstige Bezüge und steuerfreie Bezüge
- *   rechnet Haben nicht; Zeilen 8 bis 21 bleiben leer).
+ * - Zeile 3 ist der steuerpflichtige Arbeitslohn der Abrechnungen einschließlich der Einmalzahlungen (Sachbezüge, steuerfreie
+ *   und ermäßigt besteuerte Bezüge rechnet Haben nicht; Zeilen 8 bis 21 bleiben leer).
  * - Zeilen 22a und 23a: Anteile zur gesetzlichen Rentenversicherung; 25 bis 27: die vom Lohn einbehaltenen Beiträge zur
  *   Kranken-, Pflege- und Arbeitslosenversicherung. Zeile 24 (steuerfreie Zuschüsse nach § 3 Nr. 62 EStG) kommt nicht vor:
  *   Haben rechnet keinen Zuschuss. Liegt das Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, kann die
@@ -34,6 +34,8 @@ export interface LstbAbrechnung {
   /** Stand der Stammdaten, mit dem abgerechnet wurde */
   stammdaten: LohnStammdaten;
   steuerBrutto: Cents;
+  /** In `steuerBrutto` enthaltene Einmalzahlungen */
+  sonstigeBezuege: Cents;
   svBrutto: Cents;
   lohnsteuer: Cents;
   soli: Cents;
@@ -136,6 +138,8 @@ function nichtUnterstuetzt(a: LstbAbrechnung, jahr: number): string | null {
   // Der PAP lässt private Beiträge in Klasse VI außer Ansatz (MVSPKVPV); was die Bescheinigung dann nennt, ist nicht belegt
   if (s.steuerklasse === 6 && s.kv.art === "privat")
     return `Steuerklasse VI mit privater Krankenversicherung (${monat}) bescheinigt Haben nicht (Beiträge zur privaten Basisabsicherung).`;
+  if (jahr === 2025 && s.kv.art === "privat" && a.sonstigeBezuege > 0)
+    return `Eine Einmalzahlung 2025 mit privater Krankenversicherung (${monat}) bescheinigt Haben nicht (Mindestvorsorgepauschale in Zeile 28).`;
   // Über der BBG der KV (zugleich besondere Jahresarbeitsentgeltgrenze, § 6 Abs. 7 SGB V) kann die Versicherung freiwillig
   // sein. Verglichen wird das Entgelt mit der Grenze, nicht mit der Bemessung: Im Übergangsbereich ist die beitragspflichtige
   // Einnahme kleiner als das Entgelt (§ 20 Abs. 2a SGB IV), ohne dass die Grenze erreicht wäre.

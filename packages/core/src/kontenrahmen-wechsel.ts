@@ -1,7 +1,7 @@
 import { ASSET_ACCOUNTS } from "./afa.ts";
 import { BANK_SACHKONTO_MAX, bankSachkonto } from "./bank-sachkonto.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
-import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
+import { LOHN_BESTANDTEIL_KONTEN, LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
 import { fruehereKonten } from "./kontenaenderungen.ts";
 import { PAUSCHALE_KONTEN } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, paymentProviderAccount, type Kontenrahmen } from "./posting.ts";
@@ -41,6 +41,7 @@ function allePaare(): Paar[] {
     DARLEHEN_KONTEN,
     LOHN_KONTEN,
     LOHN_SACHBEZUG_KONTEN,
+    LOHN_BESTANDTEIL_KONTEN,
     STEUER_KONTEN,
     PRIVATE_USE_ACCOUNTS,
     SACHENTNAHME_KONTEN,

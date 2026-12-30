@@ -1,5 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
-import { type Bundesland, lohnabrechnung, type LohnabrechnungErgebnis, monatsgrenzen, monatsname, inCents, sachbezugKfzAus } from "@haben/core";
+import {
+  type Bundesland,
+  laufendesEntgelt,
+  lohnabrechnung,
+  type LohnabrechnungEingabe,
+  type LohnabrechnungErgebnis,
+  monatsgrenzen,
+  monatsname,
+  inCents,
+} from "@haben/core";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -7,6 +16,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { PayslipMitarbeiter } from "../../db/schema.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { abrechnungPdf } from "./abrechnung-pdf.ts";
+import { type Bezuege, bezuegeAus, bezuegeEingabe, einmalzahlungSchema, type Lohnmonat } from "./bezuege.ts";
 import { bucheAbrechnung, bucheStorno, gebuchteAbrechnungen } from "./buchung.ts";
 import { type Employee, fehlendeAngaben, hinweiseZuStammdaten, LohnError, payslipMitarbeiter } from "./employees.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
@@ -33,6 +43,8 @@ export const entwurfSchema = z.object({
   id: z.uuid(),
   /** Entgelt dieses Monats in Cent; ohne Angabe das Monatsgehalt aus den Stammdaten */
   entgelt: inCents(z.number().int().min(1, "Entgelt fehlt").max(10_000_000_00)).nullable().default(null),
+  /** Alle Einträge zusammen: Was fehlt, steht danach nicht mehr im Entwurf */
+  einmalzahlung: einmalzahlungSchema.nullable().default(null),
 });
 export const festschreibenSchema = z.object({ id: z.uuid() });
 export const stornoSchema = z.object({ id: z.uuid(), grund: z.string().trim().max(500).default("") });
@@ -58,7 +70,7 @@ export function berechne(
   year: number,
   month: number,
   land: Bundesland,
-  entgelt?: number,
+  mehr: Pick<LohnabrechnungEingabe, "entgelt" | "zahltag" | "einmalzahlung"> = {},
 ): LohnabrechnungErgebnis & { mitarbeiter: PayslipMitarbeiter } {
   const mitarbeiter = payslipMitarbeiter(e);
   const fehler = stammdatenFehler(mitarbeiter);
@@ -69,9 +81,16 @@ export function berechne(
     stammdaten: mitarbeiter.lohn,
     geburtsdatum: mitarbeiter.geburtsdatum,
     bundesland: land,
-    ...(entgelt ? { entgelt } : {}),
+    ...mehr,
   });
   return r.ok ? { ...r, hinweise: [...hinweiseZuStammdaten(mitarbeiter), ...r.hinweise], mitarbeiter } : { ...r, mitarbeiter };
+}
+
+/** Rechnet einen Entwurf mit seinen Bezügen, ohne zu speichern */
+async function berechneMitBezuegen(tx: Tx, e: Employee, m: Lohnmonat, land: Bundesland, entgelt: number, bezuege: Bezuege) {
+  const { eingabe, hinweise } = await bezuegeEingabe(tx, e, m, entgelt, bezuege);
+  const r = berechne(e, m.year, m.month, land, { ...eingabe, entgelt });
+  return r.ok ? { ...r, hinweise: [...r.hinweise, ...hinweise] } : r;
 }
 
 /** Spalten einer Abrechnung aus dem Ergebnis der Rechnung */
@@ -271,12 +290,12 @@ async function entwurfZumAendern(tx: Tx, id: string): Promise<{ p: Payslip; e: E
   return { p, e: e! };
 }
 
-/** Rechnet einen Entwurf mit den aktuellen Stammdaten neu, auf Wunsch mit einem anderen Entgelt für diesen Monat */
+/** Rechnet einen Entwurf mit den aktuellen Stammdaten neu, auf Wunsch mit anderem Entgelt und einer Einmalzahlung */
 export async function entwurfNeuBerechnen(actor: string, input: z.input<typeof entwurfSchema>): Promise<void> {
-  const { id, entgelt } = entwurfSchema.parse(input);
+  const { id, entgelt, ...bezuege } = entwurfSchema.parse(input);
   await withActor(actor, async (tx) => {
     const { p, e } = await entwurfZumAendern(tx, id);
-    const r = berechne(e, p.year, p.month, await bundesland(tx), entgelt ?? undefined);
+    const r = await berechneMitBezuegen(tx, e, p, await bundesland(tx), entgelt ?? e.monatsgehalt, bezuege);
     if (!r.ok) throw new LohnError(r.meldung);
     await tx
       .update(schema.payslips)
@@ -301,12 +320,11 @@ export async function festschreiben(actor: string, input: z.input<typeof festsch
   await withActor(actor, async (tx) => {
     const { p, e } = await entwurfZumAendern(tx, id);
     if (veraltet(p, e)) throw new LohnError("Die Stammdaten haben sich seit dem Entwurf geändert. Den Entwurf neu berechnen und prüfen.");
-    // Nachgerechnet wird mit dem Barlohn des Entwurfs; den Sachbezug Dienstwagen im Brutto rechnet die Abrechnung selbst hinzu
-    const r = berechne(e, p.year, p.month, await bundesland(tx), p.brutto - sachbezugKfzAus(p.bestandteile));
+    const r = await berechneMitBezuegen(tx, e, p, await bundesland(tx), laufendesEntgelt(p.bestandteile), bezuegeAus(p.bestandteile));
     if (!r.ok) throw new LohnError(r.meldung);
     if (!wieGerechnet(p, r)) {
       throw new LohnError(
-        "Haben rechnet inzwischen ein anderes Ergebnis, etwa wegen eines anderen Bundeslands oder nach einem Update. Den Entwurf neu berechnen und prüfen.",
+        "Haben rechnet inzwischen ein anderes Ergebnis, etwa wegen eines anderen Bundeslands, der anderen Abrechnungen des Jahres oder nach einem Update. Den Entwurf neu berechnen und prüfen.",
       );
     }
     const fehlt = fehlendeAngaben(p.mitarbeiter);
@@ -322,7 +340,7 @@ export async function festschreiben(actor: string, input: z.input<typeof festsch
 
 /**
  * Storniert eine festgeschriebene Abrechnung und legt, wenn sich der Monat mit den aktuellen Stammdaten rechnen lässt,
- * gleich den Entwurf der neuen Abrechnung an. Gibt dessen id zurück, sonst null mit dem Grund.
+ * gleich den Entwurf der neuen Abrechnung an: mit dem Monatsgehalt und den übrigen Bezügen der stornierten. Gibt dessen id zurück, sonst null mit dem Grund.
  */
 export async function stornieren(
   actor: string,
@@ -341,7 +359,7 @@ export async function stornieren(
     const land = await bundesland(tx);
     await tx.insert(schema.payslipCancellations).values({ payslipId: id, date: heute, reason: grund });
     await bucheStorno(tx, p, heute);
-    const r = berechne(e!, p.year, p.month, land);
+    const r = await berechneMitBezuegen(tx, e!, p, land, e!.monatsgehalt, bezuegeAus(p.bestandteile));
     if (!r.ok) return { entwurf: null, meldung: r.meldung };
     const [neu] = await tx
       .insert(schema.payslips)

@@ -9,13 +9,14 @@ description: >-
 
 Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel außer am Erlös aus dem [Sachbezug](#mit-dienstwagen). Beschreibung: `Lohn <Monat> · <Name>`.
 
-Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN` in `packages/core/src/lohn-buchung.ts`).
+Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN` und `LOHN_BESTANDTEIL_KONTEN` in `packages/core/src/lohn-buchung.ts`).
 
 ## Konten
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
-| 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto | |
+| 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto ohne Tantieme | |
+| 4126 Tantiemen Gesellschafter-Geschäftsführer | 6026 | Tantieme | |
 | 4130 Gesetzliche soziale Aufwendungen bzw. im Minijob 4144 Soziale Abgaben für Minijobber | 6110 bzw. 6171 | Anteile des Arbeitgebers, Umlagen U1, U2, Insolvenzgeld | |
 | 4194 Pauschale Steuer für Minijobber | 6036 | Pauschsteuer 2 % | |
 | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 | | Auszahlung |
@@ -64,6 +65,19 @@ In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und G
 ## Storno und Zahlung
 
 Bei Geschäftsführern und Minijobs ist ein Storno der Abrechnung eine Gegenbuchung am selben Tag. Bezahlt werden die Verbindlichkeiten im [Bankabgleich](buchhaltung-buchungssaetze-bank.md).
+
+## Tantieme
+
+Eine Tantieme aus der [Einmalzahlung](lohn-abrechnung.md#einmalzahlung) steht auf ihrem eigenen Konto, jede andere Einmalzahlung beim Gehalt.
+
+Hast du im Vorjahr eine Rückstellung für die Tantieme gebildet, war der Aufwand schon dort. Haben löst sie nicht selbst auf. Buch sie nach dem Festschreiben [manuell](buchhaltung-manuell.md) aus:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| Konto der Rückstellung, etwa 0970 | etwa 3070 | Tantieme laut Rückstellung | |
+| 4126 | 6026 | | Tantieme laut Rückstellung |
+
+Deshalb ist dieses Konto anders als die übrigen Lohnkonten für manuelle Buchungen offen.
 
 ## Minijobs und Berufsgenossenschaft
 

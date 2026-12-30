@@ -1,4 +1,4 @@
-import { lohnabrechnung, lohnkonto, type LohnStammdaten, lohnsteuerVorlaeufig } from "@haben/core";
+import { formatEuro, lohnabrechnung, lohnkonto, type LohnStammdaten, lohnsteuerVorlaeufig } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildLohnabrechnungPdf, type LohnabrechnungDocument, lohnabrechnungPdfData } from "./lohnabrechnung.ts";
 import { buildLohnkontoPdf, lohnkontoPdfData } from "./lohnkonto.ts";
@@ -104,6 +104,20 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(data.auszahlung.label).toBe("Auszahlungsbetrag");
   });
 
+  it("trennt laufende und einmalige Bezüge und Abzüge (§ 1 Abs. 2 Nr. 2 und 3 EntgBV)", () => {
+    const einmalzahlung = { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 20_000_00, jahresarbeitslohn: 72_000_00, geschaetzt: false } as const;
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten: GGF, geburtsdatum: "1980-04-12", bundesland: "HB", zahltag: "2026-10-28", einmalzahlung });
+    const ohne = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten: GGF, geburtsdatum: "1980-04-12", bundesland: "HB" });
+    if (!r.ok || !ohne.ok) throw new Error("nicht gerechnet");
+    const data = lohnabrechnungPdfData(dokument(GGF, { bestandteile: r.bestandteile, betraege: { ...r, zuschuss: 0, sachbezug: 0 } }));
+    const text = JSON.stringify(data);
+    expect(text).toMatch(/Steuerpflichtiger Arbeitslohn, laufend"[^}]*6\.000,00/);
+    expect(text).toMatch(/Steuerpflichtiger Arbeitslohn, sonstige Bezüge"[^}]*20\.000,00/);
+    expect(data.abzuege).toEqual(lohnabrechnungPdfData(dokument(GGF)).abzuege);
+    expect(data.abzuegeEinmalig[0]).toMatchObject({ label: "Lohnsteuer", value: formatEuro(ohne.lohnsteuer - r.lohnsteuer) });
+    expect(data.hinweis).toContain(`Voraussichtlicher Jahresarbeitslohn ohne die Einmalzahlung: ${formatEuro(72_000_00)}`);
+  });
+
   it("Minijob: pauschal besteuert, Abzug nur der RV-Anteil, Abgaben des Arbeitgebers zur Information", () => {
     const data = lohnabrechnungPdfData(
       dokument({ ...GGF, art: "minijob", monatsgehalt: 603_00, konfession: null, kv: { art: "gesetzlich", zusatzbeitrag: 0 } }),
@@ -194,6 +208,7 @@ describe("Lohnkonto als PDF", () => {
         brutto: 6000_00,
         sachbezug: 0,
         steuerBrutto: 6000_00,
+        sonstigeBezuege: 0,
         steuerfrei: 0,
         pauschalBrutto: 0,
         lohnsteuer: 1200_00,

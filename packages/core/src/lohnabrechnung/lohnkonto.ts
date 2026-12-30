@@ -11,6 +11,7 @@ import { type Cents, toCsv } from "../money.ts";
  *   Zeile ist der Abgabezeitraum des laufenden Sachbezugs, der Wert der nach § 8 Abs. 2 Sätze 2 und 3 EStG; ein Entgelt
  *   des Arbeitnehmers, das ihn mindert, rechnet Haben nicht. Das steht in PDF und CSV als Angabe dabei
  *   (`lohnkontoSachbezug`). Einen Abgabeort nennt das Lohnkonto nicht.
+ *   Einmalzahlungen stehen zusätzlich für sich, weil sie anders besteuert sind (§ 39b Abs. 3 EStG).
  * - Abs. 2 Nr. 4: steuerfreie Bezüge; Haben rechnet keine, die Spalte bleibt 0.
  * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG, Minijob) und die Pauschsteuer.
  * Freibeträge aus den ELStAM (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der
@@ -47,6 +48,8 @@ export interface LohnkontoZeile {
   /** Im Brutto enthaltener Sachbezug Dienstwagen; der Barlohn ist das Brutto ohne ihn */
   sachbezug: Cents;
   steuerBrutto: Cents;
+  /** In `steuerBrutto` enthaltene Einmalzahlungen */
+  sonstigeBezuege: Cents;
   steuerfrei: Cents;
   pauschalBrutto: Cents;
   lohnsteuer: Cents;
@@ -73,6 +76,7 @@ const BETRAEGE: (keyof Betraege)[] = [
   "brutto",
   "sachbezug",
   "steuerBrutto",
+  "sonstigeBezuege",
   "steuerfrei",
   "pauschalBrutto",
   "lohnsteuer",
@@ -109,6 +113,7 @@ const SPALTEN = [
   "Bruttoarbeitslohn",
   "davon Sachbezug Dienstwagen",
   "Steuerpflichtig",
+  "davon sonstige Bezüge",
   "Steuerfrei",
   "Pauschal besteuert",
   "Lohnsteuer",

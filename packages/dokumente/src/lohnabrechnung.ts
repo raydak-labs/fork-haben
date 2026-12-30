@@ -1,4 +1,4 @@
-import { formatEuro, type Bestandteil, type LegalInfo, type SvBeitraege } from "@haben/core";
+import { formatEuro, sonstigeBezuege, type Bestandteil, type LegalInfo, type SvBeitraege } from "@haben/core";
 import { formatDate, formatIban } from "./format.ts";
 import { legalLine, renderBlattPdf } from "./pdf.ts";
 import type { Letterhead } from "./types.ts";
@@ -117,14 +117,28 @@ function bezuege(d: LohnabrechnungDocument) {
   }));
 }
 
+const steuerAbzuege = (s: { lohnsteuer: number; soli: number; kirchensteuer: number }) => [
+  row("Lohnsteuer", minus(s.lohnsteuer)),
+  row("Solidaritätszuschlag", minus(s.soli)),
+  row("Kirchensteuer", minus(s.kirchensteuer)),
+];
+
+/** Steuern auf die Einmalzahlung; § 1 Abs. 2 Nr. 3 EntgBV trennt laufende und einmalige Abzüge */
+const einmaligeSteuern = (d: LohnabrechnungDocument) => d.bestandteile.find((b) => b.sonstigerBezug)?.sonstigerBezug;
+
 /** Gesetzliche Abzüge (§ 1 Abs. 2 Nr. 3 EntgBV), laufend; Zeilen mit 0 nur, wo sie zur Art gehören */
 function abzuege(d: LohnabrechnungDocument) {
   const b = d.betraege;
+  const einmal = einmaligeSteuern(d);
   const sv = b.sv;
   const steuern =
     d.betraege.pauschalBrutto > 0 && b.steuerBrutto === 0
       ? []
-      : [row("Lohnsteuer", minus(b.lohnsteuer)), row("Solidaritätszuschlag", minus(b.soli)), row("Kirchensteuer", minus(b.kirchensteuer))];
+      : steuerAbzuege({
+          lohnsteuer: b.lohnsteuer - (einmal?.lohnsteuer ?? 0),
+          soli: b.soli - (einmal?.soli ?? 0),
+          kirchensteuer: b.kirchensteuer - (einmal?.kirchensteuer ?? 0),
+        });
   // Im Minijob trägt der Beschäftigte nur den Anteil zur Rentenversicherung; Zweige ohne Anteil fallen weg
   const beitraege = d.sv
     ? (
@@ -164,6 +178,8 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
   const name = `${n.vorname} ${n.nachname}`;
   const zeitraum = `${MONATE[d.monat - 1]} ${d.jahr}`;
   const b = d.betraege;
+  const sonstige = sonstigeBezuege(d.bestandteile);
+  const einmal = einmaligeSteuern(d);
   return {
     docTitle: `Entgeltabrechnung ${zeitraum} ${name}`,
     author: a.name,
@@ -193,14 +209,15 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
     sv: svZeilen(d),
     bezuege: bezuege(d),
     brutto: [
-      row("Steuerpflichtiger Arbeitslohn, laufend", formatEuro(b.steuerBrutto)),
-      row("Steuerpflichtiger Arbeitslohn, sonstige Bezüge", formatEuro(0)),
+      row("Steuerpflichtiger Arbeitslohn, laufend", formatEuro(b.steuerBrutto - sonstige)),
+      row("Steuerpflichtiger Arbeitslohn, sonstige Bezüge", formatEuro(sonstige)),
       row("Sozialversicherungsbrutto, laufend", formatEuro(b.svBrutto)),
       row("Sozialversicherungsbrutto, einmalig", formatEuro(0)),
       ...(b.pauschalBrutto > 0 ? [row("Pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG)", formatEuro(b.pauschalBrutto))] : []),
       row("Gesamtbrutto", formatEuro(b.brutto)),
     ],
     abzuege: abzuege(d),
+    abzuegeEinmalig: einmal ? steuerAbzuege(einmal) : [],
     netto: row("Nettoentgelt", formatEuro(b.netto)),
     zuschuss: b.zuschuss > 0 ? row("Zuschuss zur privaten Kranken- und Pflegeversicherung", formatEuro(b.zuschuss)) : null,
     sachbezug: b.sachbezug > 0 ? row("Sachbezug Dienstwagen (im Gesamtbrutto enthalten, nicht ausgezahlt)", minus(b.sachbezug)) : null,
@@ -208,7 +225,7 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
     ueberweisung: n.iban ? `Überwiesen auf IBAN ${formatIban(n.iban)}` : null,
     arbeitgeber: arbeitgeberZeilen(d),
     vorlaeufig: d.vorlaeufig,
-    hinweis: "Abzüge ohne einmalige Bezüge: Haben rechnet nur laufendes Entgelt. Das Kirchensteuermerkmal darfst du schwärzen (§ 2 Abs. 2 EntgBV).",
+    hinweis: `${einmal ? `Voraussichtlicher Jahresarbeitslohn ohne die Einmalzahlung: ${formatEuro(einmal.jahresarbeitslohn)}. ` : ""}Das Kirchensteuermerkmal darfst du schwärzen (§ 2 Abs. 2 EntgBV).`,
     footer: [[a.name, a.strasse, `${a.plz} ${a.ort}`], [], []],
     legal: legalLine(d.legalInfo),
   };

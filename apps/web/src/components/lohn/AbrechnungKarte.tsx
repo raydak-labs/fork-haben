@@ -1,4 +1,4 @@
-import { amountError, formatEuro, parseEuro, sachbezugKfzAus } from "@haben/core";
+import { amountError, formatDecimal, formatEuro, laufendesEntgelt, parseEuro, sachbezugKfzAus } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -6,6 +6,7 @@ import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { entwurfLoeschenFn, entwurfNeuBerechnenFn, festschreibenFn, nachbuchenFn, stornierenFn, type getLohn } from "../../server/functions/lohn.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
+import { BezuegeFelder, bezuegeWerte, leseBezuege } from "./BezuegeFelder.tsx";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { Status, type StatusLook } from "../Status.tsx";
@@ -15,9 +16,10 @@ import { NewTabLink } from "../NewTabLink.tsx";
 
 /*
  * Eine Abrechnung im Monat: Beträge, Hinweise und je nach Stand die Aktionen. Ein Entwurf lässt sich neu rechnen (auf
- * Wunsch mit einem anderen Entgelt dieses Monats), löschen und festschreiben (das bucht sie); eine festgeschriebene nur
- * stornieren (mit Gegenbuchung). Eine vor der Lohnbuchung festgeschriebene Abrechnung lässt sich nachbuchen. Mit Dienstwagen
- * (#2293) steht der Sachbezug im Brutto und geht nach dem Netto wieder ab; das Entgelt des Monats ist der Barlohn ohne ihn.
+ * Wunsch mit anderem Entgelt dieses Monats und einer Einmalzahlung), löschen und festschreiben (das bucht sie); eine
+ * festgeschriebene nur stornieren (mit Gegenbuchung). Eine vor der Lohnbuchung festgeschriebene Abrechnung lässt sich
+ * nachbuchen. Mit Dienstwagen (#2293) steht der Sachbezug im Brutto und geht nach dem Netto wieder ab; das Entgelt des
+ * Monats ist der Barlohn ohne ihn.
  */
 
 type Lohn = Awaited<ReturnType<typeof getLohn>>;
@@ -34,8 +36,10 @@ function status(p: Abrechnung): StatusLook & { detail: string | null } {
 
 function Betraege({ p }: { p: Abrechnung }) {
   const sachbezug = sachbezugKfzAus(p.bestandteile);
+  const einmalig = p.bestandteile.filter((b) => b.sonstigerBezug);
   const zeilen: [string, number][] = [
     ["Brutto", p.brutto],
+    ...einmalig.map((b): [string, number] => [`davon ${b.bezeichnung}`, b.betrag]),
     ["Lohnsteuer", -p.lohnsteuer],
     ["Solidaritätszuschlag", -p.soli],
     ["Kirchensteuer", -p.kirchensteuer],
@@ -76,7 +80,10 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
   const loeschen = useServerFn(entwurfLoeschenFn);
   const fest = useServerFn(festschreibenFn);
   const { busy, setNotice, run } = aktion;
-  const [entgelt, setEntgelt] = useState("");
+  const laufend = laufendesEntgelt(p.bestandteile);
+  const monatsgehalt = p.mitarbeiter.lohn.monatsgehalt;
+  const [entgelt, setEntgelt] = useState(laufend === monatsgehalt ? "" : formatDecimal(laufend));
+  const [bezuege, setBezuege] = useState(() => bezuegeWerte(p.bestandteile));
   const [bestaetigen, setBestaetigen] = useState(false);
   const [loeschenFragen, setLoeschenFragen] = useState(false);
   const sperre = p.fehlend.length > 0 || p.veraltet;
@@ -85,8 +92,8 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
     <div className="stack" style={{ gap: 10 }}>
       <form
         noValidate
-        className="actions"
-        style={{ alignItems: "end" }}
+        className="stack"
+        style={{ gap: 12 }}
         aria-label="Entwurf neu berechnen"
         onSubmit={nachPruefung((event) => {
           event.preventDefault();
@@ -95,35 +102,37 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
             setNotice({ tone: "danger", text: amountError("das Entgelt") });
             return;
           }
+          const gelesen = leseBezuege(bezuege);
+          if (!gelesen.ok) {
+            setNotice({ tone: "danger", text: gelesen.meldung });
+            return;
+          }
           void run(async () => {
-            await neu({ data: { id: p.id, entgelt: betrag } });
-            setEntgelt("");
+            await neu({ data: { id: p.id, entgelt: betrag, ...gelesen.bezuege } });
             await router.invalidate();
           }, "Entwurf neu berechnet.");
         })}
       >
-        <Field label="Entgelt dieses Monats" describedBy={`entgelt-hinweis-${p.id}`}>
-          {(control) => (
-            <input
-              {...control}
-              inputMode="decimal"
-              value={entgelt}
-              onChange={(e) => setEntgelt(e.target.value)}
-              placeholder={formatEuro(p.brutto - sachbezug)}
-            />
-          )}
-        </Field>
-        <button type="submit" className="btn btn-sm" disabled={busy}>
-          Neu berechnen
-        </button>
-        <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => setLoeschenFragen(true)}>
-          Entwurf löschen
-        </button>
+        <div className="form-row cols-2">
+          <Field
+            label="Entgelt dieses Monats"
+            hint={`Leer lassen für das Monatsgehalt${sachbezug > 0 ? ". Den Sachbezug Dienstwagen rechnet Haben hinzu." : ""}`}
+          >
+            {(control) => (
+              <input {...control} inputMode="decimal" value={entgelt} onChange={(e) => setEntgelt(e.target.value)} placeholder={formatEuro(monatsgehalt)} />
+            )}
+          </Field>
+        </div>
+        {p.mitarbeiter.lohn.art === "ggf" && <BezuegeFelder w={bezuege} set={(mehr) => setBezuege((w) => ({ ...w, ...mehr }))} />}
+        <div className="actions">
+          <button type="submit" className="btn btn-sm" disabled={busy}>
+            Neu berechnen
+          </button>
+          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => setLoeschenFragen(true)}>
+            Entwurf löschen
+          </button>
+        </div>
       </form>
-      {/* Unter der Zeile statt am Feld: Feld und Knöpfe stehen unten bündig (DESIGN.md, Felder) */}
-      <p id={`entgelt-hinweis-${p.id}`} className="field-hint" style={{ margin: 0 }}>
-        Leer lassen für das Monatsgehalt{sachbezug > 0 && ". Den Sachbezug Dienstwagen rechnet Haben hinzu."}
-      </p>
       <div className="actions">
         <button type="button" className="btn btn-primary" disabled={busy || sperre} onClick={() => setBestaetigen(true)}>
           Festschreiben

@@ -1,7 +1,9 @@
+import type { Bestandteil } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { type Abrechnung, AbrechnungKarte } from "./AbrechnungKarte.tsx";
+import { bezuegeWerte, leseBezuege } from "./BezuegeFelder.tsx";
 
 // Die Server-Funktionen brauchen die Umgebung der App; geprüft wird hier nur das Markup des Entwurfs
 vi.mock("../../server/functions/lohn.ts", () => ({
@@ -17,9 +19,10 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => ({}) })
 const entwurf = {
   id: "p1",
   stufe: "A",
+  mitarbeiter: { lohn: { art: "ggf", monatsgehalt: 300000 } },
+  bestandteile: [{ bezeichnung: "Gehalt", betrag: 300000, laufend: true, gesamtbrutto: true }],
   zahltag: "2026-11-30",
   brutto: 300000,
-  bestandteile: [],
   lohnsteuer: 0,
   soli: 0,
   kirchensteuer: 0,
@@ -35,6 +38,43 @@ const entwurf = {
   storno: null,
   gebucht: false,
 } as unknown as Abrechnung;
+
+const EINMAL = {
+  bezeichnung: "Tantieme 2025",
+  betrag: 2000000,
+  laufend: false,
+  gesamtbrutto: true,
+  sonstigerBezug: { art: "tantieme", jahresarbeitslohn: 3600000, geschaetzt: false, lohnsteuer: 0, soli: 0, kirchensteuer: 0 },
+} as unknown as Bestandteil;
+
+describe("Einmalzahlung im Formular", () => {
+  it("liest die Felder und stellt sie aus der Abrechnung wieder her", () => {
+    const w = bezuegeWerte([...entwurf.bestandteile, EINMAL]);
+    expect(leseBezuege(w)).toEqual({
+      ok: true,
+      bezuege: { einmalzahlung: { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 2000000, jahresarbeitslohn: 3600000 } },
+    });
+    expect(leseBezuege({ ...w, einmalBezeichnung: " ", jahresarbeitslohn: "" })).toMatchObject({
+      bezuege: { einmalzahlung: { bezeichnung: "Tantieme", jahresarbeitslohn: null } },
+    });
+    expect(leseBezuege(bezuegeWerte(entwurf.bestandteile))).toEqual({ ok: true, bezuege: { einmalzahlung: null } });
+  });
+
+  it.each([
+    ["Betrag", { einmalBetrag: "viel" }, /Betrag der Einmalzahlung/],
+    ["negativer Betrag", { einmalBetrag: "-5" }, /Betrag der Einmalzahlung/],
+    ["Jahresarbeitslohn", { jahresarbeitslohn: "x" }, /Jahresarbeitslohn/],
+  ])("%s nicht lesbar: Meldung statt Senden", (_, mehr, meldung) => {
+    expect(leseBezuege({ ...bezuegeWerte([EINMAL]), ...mehr })).toEqual({ ok: false, meldung: expect.stringMatching(meldung) });
+  });
+
+  it("zeigt die Felder nur beim Gesellschafter-Geschäftsführer", () => {
+    const html = (p: Abrechnung) => renderToStaticMarkup(createElement(AbrechnungKarte, { p, nummer: 1, name: "Erika Muster" }));
+    expect(html({ ...entwurf, bestandteile: [...entwurf.bestandteile, EINMAL] })).toContain("davon Tantieme 2025");
+    expect(html(entwurf)).toContain("Einmalzahlung");
+    expect(html({ ...entwurf, mitarbeiter: { ...entwurf.mitarbeiter, lohn: { ...entwurf.mitarbeiter.lohn, art: "minijob" } } })).not.toContain("Einmalzahlung");
+  });
+});
 
 describe("Entwurf einer Lohnabrechnung (#2108)", () => {
   it("zeigt C-Entwürfe nur noch mit Beträgen und PDF", () => {
@@ -64,6 +104,7 @@ describe("Abrechnung mit Dienstwagen (#2293)", () => {
   const bezug = { laufend: true, steuerpflichtig: true, pauschalBesteuert: false, svPflichtig: false, gesamtbrutto: true };
   const mit = {
     ...entwurf,
+    mitarbeiter: { lohn: { art: "ggf", monatsgehalt: 6000_00 } },
     brutto: 6609_00,
     lohnsteuer: 1500_00,
     netto: 5109_00,

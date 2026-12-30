@@ -2,12 +2,15 @@ import { erstesJahrAltersentlastung, lohnkirchensteuer, lohnsteuer, type Lohnste
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
 import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
+import { rechneEinmalzahlung } from "./sonstiger-bezug.ts";
 import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnDienstwagen, LohnStammdaten } from "./typen.ts";
 
-export { BESCHAEFTIGUNGSARTEN, KONFESSIONEN } from "./typen.ts";
+export { BESCHAEFTIGUNGSARTEN, EINMALZAHLUNGEN, KONFESSIONEN } from "./typen.ts";
 export type {
   Beschaeftigungsart,
   Bestandteil,
+  Einmalzahlung,
+  EinmalzahlungArt,
   Konfession,
   Lohnabrechnung,
   LohnabrechnungEingabe,
@@ -16,7 +19,8 @@ export type {
   LohnKrankenversicherung,
   LohnStammdaten,
 } from "./typen.ts";
-export { DIENSTWAGEN_LISTENPREIS_MIN, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
+export { DIENSTWAGEN_LISTENPREIS_MIN, dienstwagenMonatswert, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
+export { einmalzahlungAus, laufendesEntgelt, sonstigeBezuege, voraussichtlicherJahresarbeitslohn } from "./sonstiger-bezug.ts";
 export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 /*
@@ -141,8 +145,14 @@ function bestandteil(s: LohnStammdaten, barlohn: Cents): Bestandteil {
   };
 }
 
-/** Steuern auf den Arbeitslohn; im Minijob mit Pauschsteuer keine (die trägt der Arbeitgeber, `sv.pauschsteuer`) */
-function steuern(e: LohnabrechnungEingabe, entgelt: Cents): Fehler | { lohnsteuer: Cents; soli: Cents; kirchensteuer: Cents } {
+interface Steuern {
+  lohnsteuer: Cents;
+  soli: Cents;
+  kirchensteuer: Cents;
+}
+
+/** Steuern auf den laufenden Arbeitslohn; im Minijob mit Pauschsteuer keine (die trägt der Arbeitgeber, `sv.pauschsteuer`) */
+function steuern(e: LohnabrechnungEingabe, entgelt: Cents): Fehler | Steuern {
   if (e.stammdaten.art === "minijob") return { lohnsteuer: 0, soli: 0, kirchensteuer: 0 };
   const lst = lohnsteuer(e.jahr, lohnsteuerEingabe(e, entgelt));
   if (!lst.ok) return lst;
@@ -150,11 +160,14 @@ function steuern(e: LohnabrechnungEingabe, entgelt: Cents): Fehler | { lohnsteue
   return { lohnsteuer: lst.LSTLZZ, soli: lst.SOLZLZZ, kirchensteuer };
 }
 
+const plus = (a: Steuern, b: Steuern | undefined): Steuern =>
+  b ? { lohnsteuer: a.lohnsteuer + b.lohnsteuer, soli: a.soli + b.soli, kirchensteuer: a.kirchensteuer + b.kirchensteuer } : a;
+
 /**
- * Abrechnung eines ganzen Monats mit laufendem Entgelt: Barlohn und, beim Gesellschafter-Geschäftsführer, der Sachbezug
- * für einen Dienstwagen (dienstwagen.ts). Der Sachbezug zählt zum Gesamtbrutto und zum steuerpflichtigen Arbeitslohn und
- * geht nach dem Netto wieder ab, weil er nicht ausgezahlt wird. Sonstige Bezüge, andere Sachbezüge, Teilmonate und die
- * übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
+ * Abrechnung eines ganzen Monats mit laufendem Entgelt und auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts). Zum Barlohn
+ * kommt beim Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen (dienstwagen.ts): Er zählt zum Gesamtbrutto
+ * und zum steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil er nicht ausgezahlt wird. Andere Sachbezüge,
+ * Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
   const s = e.stammdaten;
@@ -172,11 +185,15 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   const entgelt = barlohn + sachbezugKfz;
   const sv = sozialversicherung(e.jahr, svEingabe(e, entgelt));
   if (!sv.ok) return sv;
-  const st = steuern(e, entgelt);
-  if ("ok" in st) return st;
+  const laufend = steuern(e, entgelt);
+  if ("ok" in laufend) return laufend;
+  const einmal = e.einmalzahlung ? rechneEinmalzahlung(e, e.einmalzahlung, lohnsteuerEingabe(e, entgelt)) : null;
+  if (einmal && "ok" in einmal) return einmal;
+  const st = plus(laufend, einmal?.bestandteil.sonstigerBezug);
+  const brutto = entgelt + (einmal?.bestandteil.betrag ?? 0);
   const { ok: _, ...beitraege } = sv;
   const pauschal = s.art === "minijob";
-  const netto = entgelt - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
+  const netto = brutto - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
   const zuschuss = s.kv.art === "privat" ? s.kv.arbeitgeberzuschuss : 0;
   const auszahlung = netto + zuschuss - sachbezugKfz;
   if (auszahlung < 0) {
@@ -189,9 +206,9 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   return {
     ok: true,
     stufe: pauschal ? "B" : "A",
-    bestandteile: [bestandteil(s, barlohn), ...sachbezuege],
-    brutto: entgelt,
-    steuerBrutto: pauschal ? 0 : entgelt,
+    bestandteile: [bestandteil(s, barlohn), ...sachbezuege, ...(einmal ? [einmal.bestandteil] : [])],
+    brutto,
+    steuerBrutto: pauschal ? 0 : brutto,
     svBrutto: s.art === "ggf" ? 0 : entgelt,
     pauschalBrutto: pauschal ? entgelt : 0,
     sachbezugKfz,
