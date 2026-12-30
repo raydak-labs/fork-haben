@@ -35,14 +35,19 @@ export const GUTSCHEIN_HOECHSTENS: Cents = 50_00;
 export const ERHOLUNG_HOECHSTENS: Cents = 156_00;
 
 /**
- * Sachbezugswert eines Mittag- oder Abendessens je Kalenderjahr (§ 2 Abs. 1, 6 SvEV): 2026
- * https://www.haufe.de/id/beitrag/zuschuesse-34-essenszuschuss-HI2806936.html, 2025 aus der dort genannten Grenze von
- * 7,50 € abzüglich 3,10 €, 2027
- * https://www.steuerschroeder.de/blog/sachbezugswerte-2027-fuer-mahlzeiten-und-dienstreisen/
+ * Sachbezugswert eines Mittag- oder Abendessens je Kalenderjahr: ein Dreißigstel des Monatswerts (§ 2 Abs. 1 und 6 SvEV).
+ * 2025: 132 €, 2026: 137 € (https://dserver.bundestag.de/brd/2025/0618-25.pdf), 2027: 141 € (BR-Drs. 503/26, verkündet in
+ * https://www.recht.bund.de/bgbl/1/2026/324/VO.html)
  */
 const SACHBEZUGSWERT_ESSEN: Readonly<Record<number, Cents>> = { 2025: 4_40, 2026: 4_57, 2027: 4_70 };
 const ESSEN_UEBER_SACHBEZUGSWERT: Cents = 3_10;
 export const ESSEN_MAHLZEITEN = 15;
+
+/** Höchster Zuschuss je Mahlzeit; ohne hinterlegten Sachbezugswert unbekannt */
+export const essenszuschussHoechstens = (jahr: number): Cents | undefined => {
+  const sachbezugswert = SACHBEZUGSWERT_ESSEN[jahr];
+  return sachbezugswert === undefined ? undefined : sachbezugswert + ESSEN_UEBER_SACHBEZUGSWERT;
+};
 
 const NAMEN = { internet: "Internetzuschuss", erholung: "Erholungsbeihilfe", essen: "Essenszuschuss", gutschein: "Gutschein (Sachbezug)" } as const;
 
@@ -105,8 +110,8 @@ export const wiederkehrendeLeistungen = (bestandteile: readonly Bestandteil[]): 
 const euro = (cents: Cents) => `${(cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
 
 function pruefeEssen(jahr: number, l: Extract<LeistungEingabe, { art: "essen" }>): Fehler | null {
-  const sachbezugswert = SACHBEZUGSWERT_ESSEN[jahr];
-  if (sachbezugswert === undefined) return fehler("nicht-hinterlegt", `Der Sachbezugswert für Mahlzeiten ${jahr} ist noch nicht hinterlegt.`);
+  const hoechstens = essenszuschussHoechstens(jahr);
+  if (hoechstens === undefined) return fehler("nicht-hinterlegt", `Der Sachbezugswert für Mahlzeiten ${jahr} ist noch nicht hinterlegt.`);
   if (![l.mahlzeiten, l.zuschuss].every((n) => Number.isSafeInteger(n) && n > 0) || !Number.isSafeInteger(l.eigenanteil) || l.eigenanteil < 0) {
     return fehler("ungueltig", "Der Essenszuschuss braucht die Zahl der Mahlzeiten und den Zuschuss je Mahlzeit.");
   }
@@ -116,7 +121,6 @@ function pruefeEssen(jahr: number, l: Extract<LeistungEingabe, { art: "essen" }>
       `Mehr als ${ESSEN_MAHLZEITEN} Essenszuschüsse im Monat brauchen Nachweise über jeden Arbeitstag (R 8.1 Abs. 7 Nr. 4 LStR) und sind nicht unterstützt.`,
     );
   }
-  const hoechstens = sachbezugswert + ESSEN_UEBER_SACHBEZUGSWERT;
   return l.zuschuss > hoechstens
     ? fehler(
         "nicht-unterstuetzt",
