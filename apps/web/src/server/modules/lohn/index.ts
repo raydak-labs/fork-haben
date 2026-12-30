@@ -29,10 +29,10 @@ export {
   entwurfSchema,
   festschreiben,
   festschreibenSchema,
-  monatsuebersicht,
   stornieren,
   stornoSchema,
 } from "./payroll.ts";
+export { monatsuebersicht } from "./monatsuebersicht.ts";
 export { ohneAlteEntwuerfe } from "./bezuege.ts";
 export { abrechnungDatei, lohnkontoDatei, lohnkontoDesJahres } from "./lohnkonto.ts";
 export { gebuchteAbrechnungen, lohnverbindlichkeitSaldo, nachbuchen, offeneLohnverbindlichkeit, sperreLohnzahlung } from "./buchung.ts";
