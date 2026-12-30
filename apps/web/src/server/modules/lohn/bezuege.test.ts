@@ -1,66 +1,31 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import type { EmployeeInput } from "./employees.ts";
+import { ACTOR as actor, entwuerfe, GGF, HEUTE as heute, neueFirma } from "./test-bezuege.ts";
 
 /* Bezüge neben dem Monatsgehalt mit Postgres: Entwurf, Festschreiben mit Buchung, Storno und Lohnkonto (docs/lohn-abrechnung.md) */
-
-const GGF: EmployeeInput = {
-  vorname: "Erika",
-  nachname: "Muster",
-  strasse: "Lindenweg 1",
-  plz: "28195",
-  ort: "Bremen",
-  geburtsdatum: "1980-04-12",
-  steuerId: "86095742719",
-  steuerklasse: 1,
-  konfession: "ev",
-  art: "ggf",
-  monatsgehalt: 6000_00,
-  krankenversicherung: "gesetzlich",
-  zusatzbeitrag: 290,
-  kinderlosenzuschlag: true,
-  statusfeststellung: "versicherungsfrei",
-  eintritt: "2024-01-01",
-};
 
 describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", () => {
   let lohn: typeof import("./index.ts");
   let vat: typeof import("../umsatzsteuer/index.ts");
   let auswertungen: typeof import("../auswertungen/index.ts");
   let sql: postgres.Sql;
-  const actor = "test-user";
-  const heute = "2026-12-20";
+  let offen: ReturnType<typeof entwuerfe>["offen"];
+  let entwurf: ReturnType<typeof entwuerfe>["entwurf"];
 
   beforeAll(async () => {
     sql = await setupTestDb();
     lohn = await import("./index.ts");
     vat = await import("../umsatzsteuer/index.ts");
     auswertungen = await import("../auswertungen/index.ts");
+    ({ offen, entwurf } = entwuerfe(sql, lohn));
   }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
   });
 
-  beforeEach(async () => {
-    await leeren(sql)`truncate payslip_cancellations, payslips, payroll_runs, employees, journal_entries, journal_lines, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
-      values (1, 'Nordlicht Software GmbH', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR04', 'soll', 'gmbh')`;
-  });
-
-  type Zeile = { id: string; brutto: number; lohnsteuer: number; soli: number; kirchensteuer: number; auszahlung: number; hinweise: string[] };
-
-  async function entwurf(employeeId: string, month: number, zahltag = `2026-${String(month).padStart(2, "0")}-28`): Promise<Zeile> {
-    await lohn.abrechnen(actor, { year: 2026, month, zahltag });
-    return offen(employeeId, month);
-  }
-
-  async function offen(employeeId: string, month: number): Promise<Zeile> {
-    const [p] = await sql<Zeile[]>`select * from payslips where employee_id = ${employeeId} and month = ${month} and locked_at is null`;
-    if (!p) throw new Error(`Kein Entwurf im Monat ${month}`);
-    return p;
-  }
+  beforeEach(() => neueFirma(sql));
 
   const buchung = (payslipId: string) =>
     sql`select l.account, l.debit::int, l.credit::int from journal_lines l join journal_entries e on e.id = l.entry_id
