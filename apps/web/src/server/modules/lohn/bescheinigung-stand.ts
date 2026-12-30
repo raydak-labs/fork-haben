@@ -47,7 +47,7 @@ async function verlauf(year: number, q: Db | Tx, employeeId?: string) {
     .orderBy(asc(s.createdAt));
 }
 
-export type LstbStatus = "bereit" | "uebermittelt" | "abweichend" | "storniert" | LstbErgebnis["status"];
+export type LstbStatus = "bereit" | "uebermittelt" | "abweichend" | "zu-pruefen" | "storniert" | LstbErgebnis["status"];
 
 export interface LstbMitarbeiter {
   id: string;
@@ -67,6 +67,8 @@ export interface LstbMitarbeiter {
 function stand(ergebnis: LstbErgebnis, verlaufListe: Submission[]): Pick<LstbMitarbeiter, "aktuell" | "status" | "naechste"> {
   const aktuell = verlaufListe.filter(uebermittelt).at(-1) ?? null;
   if (aktuell && aktuell.art !== "storno") {
+    // Übermittelt, als Haben den Fall noch bescheinigen konnte: Seitdem kam etwas dazu, das in keiner Bescheinigung steht
+    if (ergebnis.status === "nicht-unterstuetzt" && aktuell.werte !== null) return { aktuell, status: "zu-pruefen", naechste: null };
     const abweichend = ergebnis.status === "bereit" && aktuell.werte !== null && !lstbWerteGleich(ergebnis.werte, aktuell.werte);
     return { aktuell, status: abweichend ? "abweichend" : "uebermittelt", naechste: abweichend ? "korrektur" : null };
   }

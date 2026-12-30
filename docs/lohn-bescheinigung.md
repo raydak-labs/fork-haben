@@ -39,6 +39,7 @@ Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht 
 | nicht unterstützt | Ein Fall, den Haben nicht sicher bescheinigt, siehe unten |
 | bereit zur Übermittlung | Die Werte stehen fest |
 | übermittelt | Die zuletzt übermittelte Bescheinigung passt zu den Abrechnungen |
+| Haben bescheinigt es nicht | Nach der Übermittlung kam eine Abrechnung dazu, mit der Haben den Fall nicht mehr unterstützt. Übermittle, was fehlt, in Mein ELSTER und vermerke es |
 | Korrektur nötig | Seit der Übermittlung ergeben die Abrechnungen andere Werte, etwa nach einem Storno |
 | storniert | Die zuletzt übermittelte Bescheinigung ist storniert; danach lässt sich eine neue übermitteln |
 
@@ -49,10 +50,17 @@ Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht 
 - Eintritt oder Austritt im Lauf eines Monats,
 - bei früheren Abrechnungen sozialversicherungspflichtig Beschäftigter ein Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, weil dann andere Regeln für die Zeilen 24 bis 26 gelten,
 - Steuerklasse VI mit privater Krankenversicherung,
-- eine [Einmalzahlung nach dem Austritt](lohn-abrechnung.md#einmalzahlung-nach-dem-austritt),
+- eine [Einmalzahlung nach dem Austritt](#einmalzahlung-nach-dem-austritt) im Jahr des Austritts, in mehreren Monaten eines Jahres oder außerhalb der Steuerklasse VI,
 - eine Einmalzahlung bei Eintritt im selben Jahr, außer in Steuerklasse VI: Ob der Großbuchstabe S nötig ist, hängt von früherem Arbeitslohn ab, den Haben nicht kennt,
 - für 2025 eine Einmalzahlung bei privater Krankenversicherung, wegen der Mindestvorsorgepauschale in Zeile 28,
 - Lohn, der als sonstiger Bezug eines anderen Jahres gilt, wie [bei der Anmeldung](lohn-steueranmeldung.md#nicht-unterstützt).
+
+### Einmalzahlung nach dem Austritt
+
+Eine [Zahlung nach dem Austritt](lohn-abrechnung.md#einmalzahlung-nach-dem-austritt) ist gesondert zu bescheinigen, mit dem Monat der Zahlung in Zeile 1 ([BMF-Schreiben vom 5.9.2024](https://datenbank.nwb.de/Dokument/1052278/), Abschnitt III).
+
+- **In einem späteren Jahr, Steuerklasse VI:** Haben stellt die Bescheinigung fertig, sobald der Monat vorbei ist.
+- **Im Jahr des Austritts:** Es braucht zwei Bescheinigungen, eine für die Beschäftigung und eine für die Zahlung. Haben führt je Person und Jahr nur eine. War die erste schon übermittelt, ist die Frist wieder offen, bis du die zweite in Mein ELSTER übermittelt und in Haben als Korrektur vermerkt hast. Lade den Ausdruck der ersten vorher herunter, danach zeigt Haben ihn nicht mehr an.
 
 ## Übermitteln
 

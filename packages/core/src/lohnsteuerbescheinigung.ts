@@ -180,18 +180,19 @@ export function lohnsteuerbescheinigung(e: LstbEingabe): LstbErgebnis {
     return { status: "nicht-unterstuetzt", meldung: "Für einen Monat gibt es mehr als eine gültige Abrechnung." };
   }
 
-  const { austritt } = e;
-  if (abrechnungen.some((a) => istNachAustritt(austritt, jahr, a.monat))) {
+  const zahlung = abrechnungen.find((a) => istNachAustritt(e.austritt, jahr, a.monat));
+  if (zahlung && (abrechnungen.length > 1 || e.austritt! >= `${jahr}-01-01`)) {
     return {
       status: "nicht-unterstuetzt",
-      meldung: "Eine Einmalzahlung nach dem Austritt bescheinigt Haben nicht (Zeitraum in Zeile 1). Übermittle die Bescheinigung in Mein ELSTER.",
+      meldung: `Die Einmalzahlung nach dem Austritt (${MONATE[zahlung.monat - 1]}) ist gesondert zu bescheinigen, mit dem Monat der Zahlung in Zeile 1 (BMF-Schreiben vom 5.9.2024, Abschnitt III). Haben führt je Person und Jahr nur eine Bescheinigung. Übermittle beide in Mein ELSTER.`,
     };
   }
 
-  // Zeile 1: Dauer des Dienstverhältnisses im Jahr; Haben rechnet nur ganze Monate
+  // Zeile 1: Dauer des Dienstverhältnisses im Jahr (Haben rechnet nur ganze Monate), nach seinem Ende der Monat der Zahlung
+  // (BMF-Schreiben vom 5.9.2024, Abschnitte I.1 und III, https://datenbank.nwb.de/Dokument/1052278/)
   // Datumstexte JJJJ-MM-TT: der spätere von Eintritt und Jahresbeginn
-  const von = [e.eintritt, `${jahr}-01-01`].sort().at(-1)!;
-  const bis = e.austritt && e.austritt < `${jahr}-12-31` ? e.austritt : `${jahr}-12-31`;
+  const von = zahlung ? `${jahr}-${pad(zahlung.monat)}-01` : [e.eintritt, `${jahr}-01-01`].sort().at(-1)!;
+  const bis = zahlung ? letzterTag(jahr, zahlung.monat) : e.austritt && e.austritt < `${jahr}-12-31` ? e.austritt : `${jahr}-12-31`;
   if (von.slice(0, 4) !== String(jahr) || bis.slice(0, 4) !== String(jahr) || von > bis) {
     return { status: "nicht-unterstuetzt", meldung: `Eintritt und Austritt passen nicht zu den Abrechnungen ${jahr}.` };
   }
@@ -204,10 +205,10 @@ export function lohnsteuerbescheinigung(e: LstbEingabe): LstbErgebnis {
   if (ausserhalb) return { status: "nicht-unterstuetzt", meldung: `Die Abrechnung für ${MONATE[ausserhalb.monat - 1]} liegt außerhalb der Beschäftigung.` };
   // Großbuchstabe S (§ 41b Abs. 1 Satz 2 Nr. 3 EStG): nötig, wenn der Jahresarbeitslohn früheren Arbeitslohn des Jahres bei
   // anderen Arbeitgebern nicht enthält; in Steuerklasse VI gilt er nicht
-  if (e.eintritt > `${jahr}-01-01` && abrechnungen.some((a) => a.sonstigeBezuege > 0 && a.stammdaten.steuerklasse !== 6)) {
+  if ((zahlung || e.eintritt > `${jahr}-01-01`) && abrechnungen.some((a) => a.sonstigeBezuege > 0 && a.stammdaten.steuerklasse !== 6)) {
     return {
       status: "nicht-unterstuetzt",
-      meldung: `Eine Einmalzahlung bei Eintritt im Jahr ${jahr} bescheinigt Haben nicht: Ob der Großbuchstabe S nötig ist, hängt von früherem Arbeitslohn des Jahres ab, den Haben nicht kennt.`,
+      meldung: `Eine Einmalzahlung ${zahlung ? "nach dem Austritt" : `bei Eintritt im Jahr ${jahr}`} bescheinigt Haben nur in Steuerklasse VI: Ob der Großbuchstabe S nötig ist, hängt von früherem Arbeitslohn des Jahres ab, den Haben nicht kennt.`,
     };
   }
   if (e.entwuerfe.length > 0) return entwurfOffen(e.entwuerfe);

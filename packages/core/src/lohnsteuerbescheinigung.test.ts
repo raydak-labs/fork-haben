@@ -185,11 +185,32 @@ describe("lohnsteuerbescheinigung", () => {
     expect([w.von, w.bis]).toEqual(["2026-04-01", "2026-12-31"]);
   });
 
-  it.each(["2025-09-30", "2026-03-31"])("Einmalzahlung nach dem Austritt am %s: keine Bescheinigung", (austritt) => {
-    const a = { ...abrechnung(GGF, 5), steuerBrutto: 20_000_00, sonstigeBezuege: 20_000_00 };
-    expect(lohnsteuerbescheinigung(eingabe({ ...GGF, austritt }, { abrechnungen: [a] }))).toMatchObject({
-      status: "nicht-unterstuetzt",
-      meldung: expect.stringContaining("nach dem Austritt"),
+  describe("Einmalzahlung nach dem Austritt (BMF-Schreiben vom 5.9.2024, Abschnitt III)", () => {
+    const danach = (austritt: string, steuerklasse: 1 | 6, monate: number[]) => {
+      const s = { ...GGF, austritt, steuerklasse };
+      const einmalzahlung = { art: "tantieme", bezeichnung: "Tantieme", betrag: 20_000_00, jahresarbeitslohn: 0, geschaetzt: false } as const;
+      const abrechnungen = monate.map((monat): LstbAbrechnung => {
+        const zahltag = `2026-${String(monat).padStart(2, "0")}-15`;
+        const r = lohnabrechnung({ jahr: 2026, monat, stammdaten: s, geburtsdatum: "1980-04-12", bundesland: "HB", zahltag, einmalzahlung });
+        if (!r.ok) throw new Error(r.meldung);
+        return { ...r, monat, zahltag, stammdaten: s, sonstigeBezuege: 20_000_00 };
+      });
+      return lohnsteuerbescheinigung(eingabe(s, { abrechnungen }));
+    };
+
+    it("in einem späteren Jahr: Zeile 1 ist der Monat der Zahlung", () => {
+      expect(danach("2025-09-30", 6, [5])).toMatchObject({
+        status: "bereit",
+        werte: { von: "2026-05-01", bis: "2026-05-31", bruttoarbeitslohn: 20_000_00, lohnsteuer: 3547_00, kirchensteuer: 319_23 },
+      });
+    });
+
+    it.each([
+      ["im Jahr des Austritts", "2026-03-31", 6 as const, [5], /gesondert zu bescheinigen/],
+      ["in zwei Monaten", "2025-09-30", 6 as const, [5, 7], /gesondert zu bescheinigen/],
+      ["nicht in Steuerklasse VI", "2025-09-30", 1 as const, [5], /nach dem Austritt.*Großbuchstabe S/],
+    ])("%s: nicht unterstützt", (_, austritt, steuerklasse, monate, meldung) => {
+      expect(danach(austritt, steuerklasse, monate)).toMatchObject({ status: "nicht-unterstuetzt", meldung: expect.stringMatching(meldung) });
     });
   });
 
