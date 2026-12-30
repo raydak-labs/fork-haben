@@ -86,10 +86,7 @@ export const einmalzahlungNachAustrittFn = createServerFn({ method: "POST" })
 export const entwurfNeuBerechnenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(entwurfSchema)
-  .handler(async ({ data, context }) => {
-    await entwurfNeuBerechnen(context.user.id, data);
-    return { ok: true };
-  });
+  .handler(({ data, context }) => entwurfNeuBerechnen(context.user.id, data));
 
 export const entwurfLoeschenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

@@ -291,9 +291,9 @@ async function entwurfZumAendern(tx: Tx, id: string): Promise<{ p: Payslip; e: E
 }
 
 /** Rechnet einen Entwurf mit den aktuellen Stammdaten neu, auf Wunsch mit anderem Entgelt, einer Einmalzahlung und Leistungen */
-export async function entwurfNeuBerechnen(actor: string, input: z.input<typeof entwurfSchema>): Promise<void> {
+export async function entwurfNeuBerechnen(actor: string, input: z.input<typeof entwurfSchema>): Promise<{ auszahlung: number }> {
   const { id, entgelt, ...bezuege } = entwurfSchema.parse(input);
-  await withActor(actor, async (tx) => {
+  return withActor(actor, async (tx) => {
     const { p, e } = await entwurfZumAendern(tx, id);
     const r = await berechneMitBezuegen(tx, e, p, await bundesland(tx), entgelt ?? gehaltImMonat(e, p.year, p.month), bezuege);
     if (!r.ok) throw new LohnError(r.meldung);
@@ -301,6 +301,7 @@ export async function entwurfNeuBerechnen(actor: string, input: z.input<typeof e
       .update(schema.payslips)
       .set({ ...werte(r), updatedAt: new Date() })
       .where(eq(schema.payslips.id, id));
+    return { auszahlung: r.auszahlung };
   });
 }
 

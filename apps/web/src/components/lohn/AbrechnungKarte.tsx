@@ -1,30 +1,18 @@
-import {
-  amountError,
-  type Bestandteil,
-  formatDecimal,
-  formatEuro,
-  istAusgezahlteLeistung,
-  istNachAustritt,
-  laufendesEntgelt,
-  parseEuro,
-  pauschaleSteuerGesamt,
-  sachbezugAus,
-  sachbezugKfzAus,
-} from "@haben/core";
+import { type Bestandteil, formatEuro, istAusgezahlteLeistung, pauschaleSteuerGesamt, sachbezugAus, sachbezugKfzAus } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
-import { entwurfLoeschenFn, entwurfNeuBerechnenFn, festschreibenFn, nachbuchenFn, stornierenFn, type getLohn } from "../../server/functions/lohn.ts";
+import { nachbuchenFn, stornierenFn } from "../../server/functions/lohn.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
-import { bezuegeWerte, EinmalzahlungFelder, LeistungFelder, leseBezuege } from "./BezuegeFelder.tsx";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { Status, type StatusLook } from "../Status.tsx";
 import { ScrollTable } from "../ScrollTable.tsx";
-import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { NewTabLink } from "../NewTabLink.tsx";
+import { type Abrechnung, abrechnungFakten } from "./abrechnung-fakten.ts";
+import { EntwurfAktionen } from "./EntwurfAktionen.tsx";
 
 /*
  * Eine Abrechnung im Monat: Beträge, Hinweise und je nach Stand die Aktionen. Ein Entwurf lässt sich neu rechnen (auf
@@ -33,9 +21,6 @@ import { NewTabLink } from "../NewTabLink.tsx";
  * nachbuchen. Mit Dienstwagen (#2293) steht der Sachbezug im Brutto und geht nach dem Netto wieder ab; das Entgelt des
  * Monats ist der Barlohn ohne ihn.
  */
-
-type Lohn = Awaited<ReturnType<typeof getLohn>>;
-export type Abrechnung = Lohn["monat"]["zeilen"][number]["payslips"][number];
 
 const STUFE = { A: "Stufe A", B: "Stufe B", C: "Stufe C" } as const;
 
@@ -54,10 +39,16 @@ function versteuerung(b: Bestandteil): string {
   return pauschal === b.betrag ? "pauschal versteuert" : `davon ${formatEuro(pauschal)} pauschal versteuert`;
 }
 
+function zeilenStil(label: string): CSSProperties | undefined {
+  if (label === "Netto" || label === "Auszahlung") return { fontWeight: 600 };
+  return label.startsWith("davon ") ? { color: "var(--muted)", paddingLeft: 24 } : undefined;
+}
+
 function Betraege({ p }: { p: Abrechnung }) {
   const dienstwagen = sachbezugKfzAus(p.bestandteile);
   const einmalig = p.bestandteile.filter((b) => b.sonstigerBezug);
-  const leistungen = p.bestandteile.filter((b) => b.leistung);
+  const leistung = (b: Bestandteil): [string, number] => [`${b.bezeichnung}, ${versteuerung(b)}`, b.betrag];
+  const nichtAusgezahlt = p.bestandteile.filter((b) => b.leistung && !istAusgezahlteLeistung(b));
   const sachbezug = sachbezugAus(p.bestandteile);
   const zeilen: [string, number][] = [
     ["Brutto", p.brutto],
@@ -68,19 +59,24 @@ function Betraege({ p }: { p: Abrechnung }) {
     ["Kirchensteuer", -p.kirchensteuer],
     ["Sozialversicherung (Anteil Beschäftigte)", -p.svArbeitnehmer],
     ["Netto", p.netto],
-    ...leistungen.map((b): [string, number] => [`${b.bezeichnung}, ${versteuerung(b)}`, b.betrag]),
+    ...p.bestandteile.filter(istAusgezahlteLeistung).map(leistung),
     ...(dienstwagen > 0 ? ([["Sachbezug Dienstwagen (im Brutto enthalten, nicht ausgezahlt)", -dienstwagen]] as [string, number][]) : []),
     ...(sachbezug ? [[`${sachbezug.bezeichnung}, schon erhalten`, -sachbezug.lohnwert] satisfies [string, number]] : []),
     ["Auszahlung", p.auszahlung],
+    ...nichtAusgezahlt.map(leistung),
     ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber + pauschaleSteuerGesamt(p.bestandteile)],
   ];
   return (
     <ScrollTable className="report-table" aria-label="Beträge">
       <tbody>
         {zeilen.map(([label, betrag]) => (
-          <tr key={label} style={label === "Auszahlung" ? { fontWeight: 600 } : undefined}>
-            <th scope="row">{label}</th>
-            <td className="num">{formatEuro(betrag)}</td>
+          <tr key={label}>
+            <th scope="row" style={zeilenStil(label)}>
+              {label}
+            </th>
+            <td className="num" style={{ ...zeilenStil(label), paddingLeft: undefined }}>
+              {formatEuro(betrag)}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -90,124 +86,6 @@ function Betraege({ p }: { p: Abrechnung }) {
 
 /** Zustand der Aktionen; liegt in der Karte, damit die Meldung bleibt, wenn der Entwurf nach dem Festschreiben verschwindet */
 type Aktion = ReturnType<typeof useAction>;
-
-function abrechnungFakten(name: string, p: Abrechnung) {
-  return [
-    { label: "Person", value: name },
-    { label: "Brutto", value: formatEuro(p.brutto) },
-    { label: "Auszahlung", value: formatEuro(p.auszahlung), strong: true },
-  ];
-}
-
-function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; aktion: Aktion }) {
-  const router = useRouter();
-  const neu = useServerFn(entwurfNeuBerechnenFn);
-  const loeschen = useServerFn(entwurfLoeschenFn);
-  const fest = useServerFn(festschreibenFn);
-  const { busy, setNotice, run } = aktion;
-  const laufend = laufendesEntgelt(p.bestandteile);
-  const monatsgehalt = p.mitarbeiter.lohn.monatsgehalt;
-  const nachAustritt = istNachAustritt(p.mitarbeiter.lohn.austritt, p.year, p.month);
-  const [entgelt, setEntgelt] = useState(laufend === monatsgehalt || nachAustritt ? "" : formatDecimal(laufend));
-  const [bezuege, setBezuege] = useState(() => bezuegeWerte(p.bestandteile));
-  const setzeBezuege = (mehr: Partial<typeof bezuege>) => setBezuege((w) => ({ ...w, ...mehr }));
-  const [bestaetigen, setBestaetigen] = useState(false);
-  const [loeschenFragen, setLoeschenFragen] = useState(false);
-  const sperre = p.fehlend.length > 0 || p.veraltet;
-  const sachbezug = sachbezugKfzAus(p.bestandteile);
-  return (
-    <div className="stack" style={{ gap: 10 }}>
-      <form
-        noValidate
-        className="stack"
-        style={{ gap: 12 }}
-        aria-label="Entwurf neu berechnen"
-        onSubmit={nachPruefung((event) => {
-          event.preventDefault();
-          const betrag = entgelt.trim() ? parseEuro(entgelt) : null;
-          if (entgelt.trim() && !betrag) {
-            setNotice({ tone: "danger", text: amountError("das Entgelt") });
-            return;
-          }
-          const gelesen = leseBezuege(bezuege);
-          if (!gelesen.ok) {
-            setNotice({ tone: "danger", text: gelesen.meldung });
-            return;
-          }
-          void run(async () => {
-            await neu({ data: { id: p.id, entgelt: betrag, ...gelesen.bezuege } });
-            await router.invalidate();
-          }, "Entwurf neu berechnet.");
-        })}
-      >
-        {!nachAustritt && (
-          <div className="form-row cols-2">
-            <Field
-              label="Entgelt dieses Monats"
-              hint={`Leer lassen für das Monatsgehalt${sachbezug > 0 ? ". Den Sachbezug Dienstwagen rechnet Haben hinzu." : ""}`}
-            >
-              {(control) => (
-                <input {...control} inputMode="decimal" value={entgelt} onChange={(e) => setEntgelt(e.target.value)} placeholder={formatEuro(monatsgehalt)} />
-              )}
-            </Field>
-          </div>
-        )}
-        {p.mitarbeiter.lohn.art === "ggf" && (
-          <div className="form-row cols-2">
-            <EinmalzahlungFelder w={bezuege} set={setzeBezuege} nachAustritt={nachAustritt} />
-            {!nachAustritt && <LeistungFelder w={bezuege} set={setzeBezuege} />}
-          </div>
-        )}
-        <div className="actions">
-          <button type="submit" className="btn btn-sm" disabled={busy}>
-            Neu berechnen
-          </button>
-          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => setLoeschenFragen(true)}>
-            Entwurf löschen
-          </button>
-        </div>
-      </form>
-      <div className="actions">
-        <button type="button" className="btn btn-primary" disabled={busy || sperre} onClick={() => setBestaetigen(true)}>
-          Festschreiben
-        </button>
-      </div>
-      <ConfirmDialog
-        open={bestaetigen}
-        title={`Abrechnung mit Zahltag ${formatDate(p.zahltag)} festschreiben?`}
-        facts={abrechnungFakten(name, p)}
-        confirmLabel="Festschreiben"
-        onConfirm={() =>
-          void run(async () => {
-            await fest({ data: { id: p.id } });
-            await router.invalidate();
-          }, "Abrechnung festgeschrieben.")
-        }
-        onClose={() => setBestaetigen(false)}
-      >
-        <p>Festgeschrieben ist die Abrechnung unveränderbar und gebucht; korrigieren geht dann nur mit Storno.</p>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={loeschenFragen}
-        title={`Entwurf mit Zahltag ${formatDate(p.zahltag)} löschen?`}
-        facts={abrechnungFakten(name, p)}
-        confirmLabel="Entwurf löschen"
-        danger
-        onConfirm={() =>
-          void run(async () => {
-            await loeschen({ data: p.id });
-            await router.invalidate();
-          })
-        }
-        onClose={() => setLoeschenFragen(false)}
-      >
-        <p>
-          Der Entwurf verschwindet; es ist noch nichts gebucht. Einen neuen legt {nachAustritt ? "„Einmalzahlung nach dem Austritt“" : "„Monat abrechnen“"} an.
-        </p>
-      </ConfirmDialog>
-    </div>
-  );
-}
 
 /** Festgeschrieben, aber noch nicht gebucht: vor der Lohnbuchung festgeschrieben */
 function Nachbuchen({ p, aktion }: { p: Abrechnung; aktion: Aktion }) {
