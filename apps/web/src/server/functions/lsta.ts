@@ -31,10 +31,9 @@ export const getLsta = createServerFn({ method: "GET" })
       unklareUebermittlung(SPERRE.lsta(zeitraum)),
     ]);
     const herstellerIdConfigured = Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric";
-    // Ohne eigene Hersteller-ID und für Anmeldungen, die Haben nicht senden kann: die Werte für Mein ELSTER, sobald es etwas zu melden gibt
+    // Ohne eigene Hersteller-ID: die Werte für Mein ELSTER, sobald es etwas zu melden gibt
     const fehler = overview.issues.some((i) => i.tone === "error");
-    const ausfuellliste =
-      (!herstellerIdConfigured || overview.nurMeinElster) && overview.naechste && !fehler ? await lstaAusfuelllisteFuer(zeitraum, heute) : null;
+    const ausfuellliste = !herstellerIdConfigured && overview.naechste && !fehler ? await lstaAusfuelllisteFuer(zeitraum, heute) : null;
     return {
       ...overview,
       submissions,

@@ -67,7 +67,7 @@ Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Ka
 - Trag den Essenszuschuss nur ein, wenn du ihn mit dem Gehalt auszahlst. Läuft er über einen Anbieter mit eigener Rechnung, wäre er sonst doppelt gebucht und ausgezahlt.
 - Vom **Essenszuschuss** ist nur der Sachbezugswert abzüglich deines Eigenanteils zu versteuern, der Rest ist steuerfrei. Beispiel 2026: 15 Mahlzeiten mit 7,67 € Zuschuss und 3,00 € Eigenanteil sind 115,05 €. Davon versteuert die Firma 15 × 1,57 € = 23,55 € mit 5,88 € Lohnsteuer und 0,32 € Soli.
 - Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
-- Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41. Eine Anmeldung damit gibst du in Mein ELSTER ab.
+- Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41.
 
 Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss oder Gutschein über 50 € und die pauschale Kirchensteuer sind nicht unterstützt.
 

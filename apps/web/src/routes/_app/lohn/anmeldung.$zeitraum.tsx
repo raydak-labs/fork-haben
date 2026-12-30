@@ -318,10 +318,7 @@ function Senden({ data }: { data: Data }) {
         <ElsterSubmit
           setup={data}
           title={naechste.berichtigt ? "Berichtigte Anmeldung senden" : "Anmeldung an das Finanzamt"}
-          ready={!fehler && !data.nurMeinElster}
-          sperrgrund={
-            data.nurMeinElster ? "Pauschale Lohnsteuer (Kz 41) übermittelt Haben noch nicht. Gib diese Anmeldung mit der Liste unten in Mein ELSTER ab." : null
-          }
+          ready={!fehler}
           busy={action.busy}
           notice={action.notice}
           lockedHint={data.unklar ? ERST_KLAEREN : data.abgelaufen ? undefined : "Echt senden geht erst nach Ablauf des Zeitraums."}
@@ -344,8 +341,8 @@ function Senden({ data }: { data: Data }) {
             In Mein ELSTER eintragen
           </h2>
           <p className="small muted" style={{ margin: 0 }}>
-            {data.nurMeinElster ? "Diese Anmeldung" : "Ohne eigene Hersteller-ID"} gibst du in Mein ELSTER ab: Formular „Lohnsteuer-Anmeldung{" "}
-            {data.zeitraum.year}“, Zeitraum {data.ausfuellliste.zeitraum}, dann diese Werte. Prüfen und absenden machst du dort; Haben erfährt davon nichts.
+            Ohne eigene Hersteller-ID gibst du in Mein ELSTER ab: Formular „Lohnsteuer-Anmeldung {data.zeitraum.year}“, Zeitraum {data.ausfuellliste.zeitraum},
+            dann diese Werte. Prüfen und absenden machst du dort; Haben erfährt davon nichts.
           </p>
           <table>
             <caption className="visually-hidden">Ausfüllliste für Mein ELSTER</caption>

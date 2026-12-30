@@ -12,10 +12,11 @@ import { EricProcessClient } from "./process-client.ts";
 import { parseWorkerCommand } from "./factory.ts";
 import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { ericTestTimeout } from "../test-fixtures/eric-zeit.ts";
-import { ART_DES_BETRIEBS_MAX, computeUstva, ZM_JAHR } from "@haben/core";
+import { ART_DES_BETRIEBS_MAX, computeUstva, type Jahresteile, type LstaKennzahlen, ZM_JAHR } from "@haben/core";
 import { buildUstvaXml, datenartVersionFromXml, type UstvaXmlInput } from "./xml.ts";
 import { hatJahresPlugin } from "./eric-plugins.ts";
 import { buildDauerfristXml } from "./dauerfrist.ts";
+import { buildLStAXml } from "./lsta.ts";
 import { buildZmXml, type ZmXmlInput } from "./zm.ts";
 
 /**
@@ -269,7 +270,37 @@ const zm =
       ...extra,
     });
 
+// ---------------------------------------------------------------------------
+// Lohnsteuer-Anmeldung
+
+const teile = (lfdJahr: number, vorjahr = 0) => ({ vorjahr, lfdJahr, folgejahr: 0 });
+const lsta =
+  (year: number, zeitraum: number, k: Partial<LstaKennzahlen>, berichtigt = false) =>
+  () => {
+    const kirche = { kz61: teile(0), kz62: teile(0), kz63: teile(0) };
+    const { kz41, kz42, kz49, ...rest } = { kz42: teile(1289_33), kz49: teile(0), kirche, kz41: teile(0), ...k };
+    const summe = (t: Jahresteile) => t.vorjahr + t.lfdJahr + t.folgejahr;
+    const kz48 = summe(kz42) + summe(kz41);
+    const kz83 = kz48 + summe(kz49) + summe(rest.kirche.kz61) + summe(rest.kirche.kz62) + summe(rest.kirche.kz63);
+    return buildLStAXml({
+      zeitraum: { year, zeitraum },
+      steuernummer13: "9198011310010",
+      kennzahlen: { kz41, kz42, kz49, kirche: rest.kirche, kz48, kz83, kz86: 1 },
+      berichtigt,
+      datenlieferant: { name: "Nordlicht Software GmbH", strasse: "Hafenallee 3", plz: "80331", ort: "München" },
+      herstellerId,
+      produktVersion: "0.1.0",
+      test: true,
+      erstellungsdatum: new Date("2026-12-28T12:00:00Z"),
+    });
+  };
+
 const faelle: [string, () => string][] = [
+  ...[2026, 2027].flatMap((year): [string, () => string][] => [
+    [`Lohnsteuer-Anmeldung ${year}`, lsta(year, 1, { kirche: { kz61: teile(103_14), kz62: teile(0), kz63: teile(0) } })],
+    [`Lohnsteuer-Anmeldung ${year} mit pauschaler Lohnsteuer`, lsta(year, 1, { kz41: teile(29_63), kz49: teile(1_62) })],
+    [`Lohnsteuer-Anmeldung ${year} mit Lohnsteuer des Vorjahres, berichtigt`, lsta(year, 1, { kz41: teile(12_50, 12_50), kz42: teile(1289_33, 500_00) }, true)],
+  ]),
   ...jahre.map((year): [string, () => string] => [
     `Anlage EÜR ${year} IAB-Abzug, Hinzurechnungen und Herabsetzung`,
     () =>
