@@ -30,7 +30,9 @@ export {
   ausgezahlteLeistungen,
   ERHOLUNG_HOECHSTENS,
   ESSEN_MAHLZEITEN,
+  GUTSCHEIN_HOECHSTENS,
   INTERNET_HOECHSTENS,
+  istAusgezahlteLeistung,
   leistungVon,
   pauschaleSteuer,
   pauschalBesteuerteLeistungen,
@@ -182,8 +184,7 @@ const plus = (a: Steuern, b: Steuern | undefined): Steuern =>
  * Abrechnung eines ganzen Monats mit laufendem Entgelt, auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts) und Leistungen neben
  * dem Gehalt (leistungen.ts). Zum Barlohn kommt beim Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen
  * (dienstwagen.ts): Er zählt zum Gesamtbrutto und zum steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil
- * er nicht ausgezahlt wird. Andere Sachbezüge,
- * Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
+ * er nicht ausgezahlt wird. Andere steuerpflichtige Sachbezüge, Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
   const s = e.stammdaten;

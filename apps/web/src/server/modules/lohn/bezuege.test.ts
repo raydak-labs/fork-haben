@@ -151,6 +151,19 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     await expect(lohn.entwurfNeuBerechnen(actor, { id: september.id, leistungen: [erholung] })).rejects.toThrow(/schon 156,00 € abgerechnet/);
   });
 
+  it("Gutschein: steht nur im Lohnkonto, wird nicht gebucht und in den nächsten Monat übernommen", async () => {
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
+    const p = await entwurf(id, 8);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [{ art: "gutschein", betrag: 50_00 }] });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect((await buchung(p.id)).map(([konto]) => konto)).toEqual(["3720", "3730", "6024"]);
+    expect((await lohn.lohnkontoDesJahres(id, 2026))!.konto.zeilen[0]).toMatchObject({ steuerfrei: 50_00, pauschalBrutto: 0 });
+    const september = await entwurf(id, 9);
+    expect(september.auszahlung).toBe(p.auszahlung);
+    const [zeile] = await sql`select bestandteile from payslips where id = ${september.id}`;
+    expect(zeile!.bestandteile[1]).toMatchObject({ betrag: 50_00, leistung: { art: "gutschein" } });
+  });
+
   it("Essenszuschuss: übersteht Festschreiben und Storno, das Lohnkonto trennt den steuerfreien Teil", async () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
     const p = await entwurf(id, 8);

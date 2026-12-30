@@ -8,6 +8,7 @@ import {
   ESSEN_MAHLZEITEN,
   formatDecimal,
   formatEuro,
+  GUTSCHEIN_HOECHSTENS,
   INTERNET_HOECHSTENS,
   type LeistungArt,
   leistungVon,
@@ -27,6 +28,7 @@ export interface BezuegeWerte {
   einmalBetrag: string;
   jahresarbeitslohn: string;
   internet: string;
+  gutschein: string;
   erholung: string;
   mahlzeiten: string;
   essenZuschuss: string;
@@ -46,6 +48,7 @@ export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte
     einmalBetrag: e ? formatDecimal(e.betrag) : "",
     jahresarbeitslohn: e && !e.geschaetzt ? formatDecimal(e.jahresarbeitslohn) : "",
     internet: leistung("internet"),
+    gutschein: leistung("gutschein"),
     erholung: leistung("erholung"),
     mahlzeiten: essen ? String(essen.mahlzeiten) : "",
     essenZuschuss: essen ? formatDecimal(essen.zuschuss) : "",
@@ -62,6 +65,7 @@ export function leseBezuege(w: BezuegeWerte): Gelesen<{ bezuege: Bezuege }> {
   const leistungen: NonNullable<Bezuege["leistungen"]> = [];
   for (const [art, name] of [
     ["internet", "den Internetzuschuss"],
+    ["gutschein", "den Gutschein"],
     ["erholung", "die Erholungsbeihilfe"],
   ] as const) {
     if (!w[art].trim()) continue;
@@ -140,6 +144,9 @@ export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial
       )}
       <Field label="Internetzuschuss im Monat (optional)" hint={`Pauschal versteuert, höchstens ${formatEuro(INTERNET_HOECHSTENS)}`}>
         {(control) => <input {...control} inputMode="decimal" value={w.internet} onChange={(e) => set({ internet: e.target.value })} />}
+      </Field>
+      <Field label="Gutschein im Monat (optional)" hint={`Steuerfreier Sachbezug bis ${formatEuro(GUTSCHEIN_HOECHSTENS)}; wird weder ausgezahlt noch gebucht`}>
+        {(control) => <input {...control} inputMode="decimal" value={w.gutschein} onChange={(e) => set({ gutschein: e.target.value })} />}
       </Field>
       <Field label="Erholungsbeihilfe (optional)" hint={`Pauschal versteuert, höchstens ${formatEuro(ERHOLUNG_HOECHSTENS)} im Kalenderjahr`}>
         {(control) => <input {...control} inputMode="decimal" value={w.erholung} onChange={(e) => set({ erholung: e.target.value })} />}

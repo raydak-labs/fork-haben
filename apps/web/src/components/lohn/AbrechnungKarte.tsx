@@ -1,4 +1,14 @@
-import { amountError, formatDecimal, formatEuro, laufendesEntgelt, parseEuro, pauschaleSteuer, sachbezugKfzAus } from "@haben/core";
+import {
+  amountError,
+  type Bestandteil,
+  formatDecimal,
+  formatEuro,
+  istAusgezahlteLeistung,
+  laufendesEntgelt,
+  parseEuro,
+  pauschaleSteuer,
+  sachbezugKfzAus,
+} from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -16,8 +26,8 @@ import { NewTabLink } from "../NewTabLink.tsx";
 
 /*
  * Eine Abrechnung im Monat: Beträge, Hinweise und je nach Stand die Aktionen. Ein Entwurf lässt sich neu rechnen (auf
- * Wunsch mit anderem Entgelt dieses Monats, einer Einmalzahlung und Leistungen), löschen und festschreiben (das bucht sie); eine
- * festgeschriebene nur stornieren (mit Gegenbuchung). Eine vor der Lohnbuchung festgeschriebene Abrechnung lässt sich
+ * Wunsch mit anderem Entgelt dieses Monats, einer Einmalzahlung und Leistungen), löschen und festschreiben (das bucht
+ * sie); eine festgeschriebene nur stornieren (mit Gegenbuchung). Eine vor der Lohnbuchung festgeschriebene Abrechnung lässt sich
  * nachbuchen. Mit Dienstwagen (#2293) steht der Sachbezug im Brutto und geht nach dem Netto wieder ab; das Entgelt des
  * Monats ist der Barlohn ohne ihn.
  */
@@ -34,6 +44,14 @@ function status(p: Abrechnung): StatusLook & { detail: string | null } {
   return { text: "Entwurf", draft: true, detail: null };
 }
 
+/** Wie eine Leistung neben dem Gehalt besteuert ist, für die Zeile in der Karte */
+function versteuerung(b: Bestandteil): string {
+  const pauschal = b.leistung?.pauschal ?? 0;
+  if (!istAusgezahlteLeistung(b)) return "steuerfrei, nicht ausgezahlt";
+  if (pauschal === 0) return "steuerfrei";
+  return pauschal === b.betrag ? "pauschal versteuert" : `davon ${formatEuro(pauschal)} pauschal versteuert`;
+}
+
 function Betraege({ p }: { p: Abrechnung }) {
   const sachbezug = sachbezugKfzAus(p.bestandteile);
   const einmalig = p.bestandteile.filter((b) => b.sonstigerBezug);
@@ -47,7 +65,7 @@ function Betraege({ p }: { p: Abrechnung }) {
     ["Kirchensteuer", -p.kirchensteuer],
     ["Sozialversicherung (Anteil Beschäftigte)", -p.svArbeitnehmer],
     ["Netto", p.netto],
-    ...leistungen.map((b): [string, number] => [`${b.bezeichnung} (pauschal versteuert)`, b.betrag]),
+    ...leistungen.map((b): [string, number] => [`${b.bezeichnung}, ${versteuerung(b)}`, b.betrag]),
     ...(sachbezug > 0 ? ([["Sachbezug Dienstwagen (im Brutto enthalten, nicht ausgezahlt)", -sachbezug]] as [string, number][]) : []),
     ["Auszahlung", p.auszahlung],
     ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber + pauschal.lohnsteuer + pauschal.soli],

@@ -15,6 +15,10 @@ import type { Bestandteil, Leistung, LeistungEingabe, LohnabrechnungEingabe, Loh
  *   (R 8.1 Abs. 7 Nr. 4, R 40.2 Abs. 1 Nr. 1 LStR). Voraussetzung sind höchstens 3,10 € über dem Sachbezugswert und eine
  *   Mahlzeit je Arbeitstag. Bis 15 Zuschüsse im Monat muss der Arbeitgeber Abwesenheiten nicht einzeln feststellen; mehr
  *   rechnet Haben nicht.
+ * Steuerfrei und ohne Auszahlung ist der Gutschein: Sachbezüge bis 50 € im Kalendermonat bleiben außer Ansatz, ein Gutschein
+ * aber nur zusätzlich zum ohnehin geschuldeten Arbeitslohn (§ 8 Abs. 2 Satz 11 EStG). Es ist eine Freigrenze: Darüber ist der
+ * ganze Betrag steuerpflichtig. Die Rechnung des Anbieters bucht der Beleg, die Abrechnung hält den Bezug nur für das
+ * Lohnkonto fest (§ 4 Abs. 2 LStDV).
  * Auf die pauschale Lohnsteuer kommen 5,5 % Solidaritätszuschlag ohne Freigrenze, die nur den Abzug nach § 39b EStG und
  * die Einkommensteuer betrifft (§ 3 Abs. 3 bis 4a, § 4 SolZG). Bruchteile eines Cents fallen weg.
  */
@@ -23,6 +27,7 @@ type Fehler = Extract<LohnabrechnungErgebnis, { ok: false }>;
 const fehler = (grund: Fehler["grund"], meldung: string): Fehler => ({ ok: false, grund, meldung });
 
 export const INTERNET_HOECHSTENS: Cents = 50_00;
+export const GUTSCHEIN_HOECHSTENS: Cents = 50_00;
 export const ERHOLUNG_HOECHSTENS: Cents = 156_00;
 
 /**
@@ -35,12 +40,13 @@ const SACHBEZUGSWERT_ESSEN: Readonly<Record<number, Cents>> = { 2025: 4_40, 2026
 const ESSEN_UEBER_SACHBEZUGSWERT: Cents = 3_10;
 export const ESSEN_MAHLZEITEN = 15;
 
-const NAMEN = { internet: "Internetzuschuss", erholung: "Erholungsbeihilfe", essen: "Essenszuschuss" } as const;
+const NAMEN = { internet: "Internetzuschuss", erholung: "Erholungsbeihilfe", essen: "Essenszuschuss", gutschein: "Gutschein (Sachbezug)" } as const;
 
 const betragVon = (l: LeistungEingabe): Cents => (l.art === "essen" ? l.mahlzeiten * l.zuschuss : l.betrag);
 
 /** Bemessungsgrundlage der pauschalen Lohnsteuer; je Mahlzeit nie mehr als der Zuschuss */
 function pauschalVon(l: LeistungEingabe, jahr: number): Cents {
+  if (l.art === "gutschein") return 0;
   if (l.art !== "essen") return l.betrag;
   return l.mahlzeiten * Math.min(l.zuschuss, Math.max(0, SACHBEZUGSWERT_ESSEN[jahr]! - l.eigenanteil));
 }
@@ -54,8 +60,11 @@ export const pauschaleSteuer = (bestandteile: readonly Bestandteil[]): { lohnste
   soli: summe(bestandteile, (l) => l.soli),
 });
 
-/** Leistungen, die nach dem Netto zur Auszahlung hinzukommen */
-export const ausgezahlteLeistungen = (bestandteile: readonly Bestandteil[]): Cents => summe(bestandteile, (_, b) => b.betrag);
+/** Leistung, die nach dem Netto zur Auszahlung hinzukommt; einen Gutschein bekommt der Beschäftigte vom Anbieter */
+export const istAusgezahlteLeistung = (b: Bestandteil): boolean => b.leistung !== undefined && b.leistung.art !== "gutschein";
+
+export const ausgezahlteLeistungen = (bestandteile: readonly Bestandteil[]): Cents =>
+  bestandteile.filter(istAusgezahlteLeistung).reduce((s, b) => s + b.betrag, 0);
 
 /** Bezüge, die mit § 40 Abs. 2 EStG pauschal besteuert sind */
 export const pauschalBesteuerteLeistungen = (bestandteile: readonly Bestandteil[]): Cents => summe(bestandteile, (l) => l.pauschal);
@@ -68,8 +77,10 @@ export const leistungVon = (bestandteile: readonly Bestandteil[], art: Leistung[
 
 /** Leistungen, die auch im nächsten Monat zu erwarten sind */
 export const wiederkehrendeLeistungen = (bestandteile: readonly Bestandteil[]): LeistungEingabe[] => {
-  const internet = leistungVon(bestandteile, "internet");
-  return internet > 0 ? [{ art: "internet", betrag: internet }] : [];
+  return (["internet", "gutschein"] as const).flatMap((art) => {
+    const betrag = leistungVon(bestandteile, art);
+    return betrag > 0 ? [{ art, betrag }] : [];
+  });
 };
 
 const euro = (cents: Cents) => `${(cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
@@ -106,6 +117,11 @@ function pruefe(e: LohnabrechnungEingabe, l: LeistungEingabe): Fehler | null {
           "nicht-unterstuetzt",
           `${name} über ${euro(INTERNET_HOECHSTENS)} im Monat braucht Einzelnachweise (R 40.2 Abs. 5 LStR) und ist nicht unterstützt.`,
         )
+      : null;
+  }
+  if (l.art === "gutschein") {
+    return l.betrag > GUTSCHEIN_HOECHSTENS
+      ? fehler("nicht-unterstuetzt", `Ein Gutschein über ${euro(GUTSCHEIN_HOECHSTENS)} im Monat ist voll steuerpflichtig und nicht unterstützt.`)
       : null;
   }
   if (Number(e.zahltag?.slice(0, 4)) !== e.jahr) {

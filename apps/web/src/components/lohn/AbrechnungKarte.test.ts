@@ -142,7 +142,7 @@ describe("Abrechnung mit Dienstwagen (#2293)", () => {
 
   it("ohne Dienstwagen bleibt die Karte wie bisher", () => {
     const html = karte(entwurf);
-    expect(html).not.toContain("Sachbezug");
+    expect(html).not.toContain("Sachbezug Dienstwagen");
     expect(html.replace(/\u00a0/g, " ")).toContain('placeholder="3.000,00 €"');
   });
 });

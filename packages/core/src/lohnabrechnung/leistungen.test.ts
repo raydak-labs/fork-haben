@@ -42,9 +42,10 @@ function rechne(e: LohnabrechnungEingabe) {
 }
 
 const INTERNET: LeistungEingabe = { art: "internet", betrag: 50_00 };
+const GUTSCHEIN: LeistungEingabe = { art: "gutschein", betrag: 50_00 };
 const ERHOLUNG: LeistungEingabe = { art: "erholung", betrag: 156_00, bisher: 0 };
 
-describe("pauschal versteuerte Leistungen (§ 40 Abs. 2 EStG)", () => {
+describe("Leistungen neben dem Gehalt", () => {
   it("lassen Brutto, Steuern und Netto unberührt und kommen zur Auszahlung hinzu", () => {
     const ohne = rechne(eingabe([]));
     const mit = rechne(eingabe([INTERNET, ERHOLUNG]));
@@ -105,8 +106,18 @@ describe("pauschal versteuerte Leistungen (§ 40 Abs. 2 EStG)", () => {
     });
   });
 
+  it("Gutschein bis 50 €: steuerfrei festgehalten, nicht ausgezahlt, auch mit Kirchensteuerpflicht", () => {
+    const stammdaten = { ...GGF, konfession: "ev" as const };
+    const ohne = rechne(eingabe([], { stammdaten }));
+    const mit = rechne(eingabe([{ art: "gutschein", betrag: 50_00 }], { stammdaten }));
+    expect(mit).toEqual({ ...ohne, bestandteile: [...ohne.bestandteile, mit.bestandteile[1]] });
+    expect(mit.bestandteile[1]).toMatchObject({ pauschalBesteuert: false, steuerpflichtig: false, gesamtbrutto: false });
+    expect(steuerfreieLeistungen(mit.bestandteile)).toBe(50_00);
+    expect(lohnabrechnung(eingabe([{ art: "gutschein", betrag: 50_01 }]))).toMatchObject({ ok: false, grund: "nicht-unterstuetzt" });
+  });
+
   it("übernimmt nur monatliche Leistungen in den nächsten Monat", () => {
-    expect(wiederkehrendeLeistungen(rechne(eingabe([INTERNET, ERHOLUNG])).bestandteile)).toEqual([INTERNET]);
+    expect(wiederkehrendeLeistungen(rechne(eingabe([INTERNET, GUTSCHEIN, ERHOLUNG])).bestandteile)).toEqual([INTERNET, GUTSCHEIN]);
     expect(wiederkehrendeLeistungen(rechne(eingabe([ERHOLUNG])).bestandteile)).toEqual([]);
   });
 
