@@ -95,7 +95,7 @@ Einmalzahlungen, Leistungen und Fahrzeuge brauchen eine klare Vereinbarung im Vo
 
 ## Prüfen und festschreiben
 
-Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; zwischen Netto und Auszahlung stehen Leistungen neben dem Gehalt als Zugang und Sachbezüge als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
+Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; zwischen Netto und Auszahlung stehen ausgezahlte Leistungen neben dem Gehalt als Zugang und Sachbezüge als Abzug, ein Gutschein steht unter der Auszahlung. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
 
 Ändern sich danach die Stammdaten, rechnest du den Entwurf neu; ein Entwurf lässt sich nach einer Rückfrage auch löschen.
 
@@ -106,7 +106,7 @@ Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Aus
 - wenn du Angaben im Entwurf geändert, aber noch nicht neu berechnet hast,
 - wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen), bei einer Einmalzahlung eine andere Abrechnung des Jahres dazukam oder Haben nach einem Update anders rechnet.
 
-Im letzten Fall rechnest du den Entwurf neu.
+In den letzten drei Fällen rechnest du den Entwurf neu.
 
 Mit dem Festschreiben bucht Haben die Abrechnung ins Journal (siehe [Buchung](lohn-buchung.md#buchung)). Lässt sie sich nicht buchen, etwa weil das Jahr abgeschlossen ist, bleibt sie ein Entwurf.
 
