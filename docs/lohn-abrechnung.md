@@ -33,15 +33,17 @@ Einmalzahlungen sind sonstige Bezüge. Die Lohnsteuer darauf ist der Unterschied
 
 - den Lohn der anderen Abrechnungen des Jahres, auch frühere Einmalzahlungen,
 - für Monate ohne Abrechnung das Monatsgehalt,
-- den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md), solange er überlassen ist.
+- den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md), solange er überlassen ist, und ein [Fahrzeug mit eingetragenen Werten](#überlassenes-fahrzeug) für diesen und die folgenden Monate ohne Abrechnung.
 
 Der Entwurf nennt den Betrag und die vergangenen Monate, zu denen eine Abrechnung fehlt. Trag den Jahresarbeitslohn selbst ein, wenn du es besser weißt, etwa bei einer Gehaltserhöhung oder Arbeitslohn aus einem früheren Dienstverhältnis im selben Jahr. Ändert eine andere Abrechnung den Vorschlag, rechnest du den Entwurf vor dem Festschreiben neu.
 
 Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 Satz 3 EStG), also eine Tantieme für 2025 mit Zahlung 2026 in das Jahr 2026. Der Zahltag muss deshalb im Jahr der Abrechnung liegen.
 
+**Beherrschender Gesellschafter:** Bei ihm gilt eine Tantieme oder andere Einmalzahlung schon als gezahlt, wenn sie fällig ist, auch wenn das Geld erst später fließt. Fällig ist eine Tantieme mit der Feststellung des Jahresabschlusses, außer der Anstellungsvertrag regelt wirksam und fremdüblich etwas anderes ([BFH vom 5.6.2024, VI R 20/22](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202410116/)). Rechne sie dann im Monat der Fälligkeit ab und trag diesen Tag als Zahltag ein. Das prüft Haben nicht. Beherrschend ist, wer die Mehrheit der Stimmen hat, aber auch mehrere Gesellschafter, die mit gleichgerichteten Interessen zusammenwirken ([H 8.5 KStH](https://www.steuerschroeder.de/steuergesetze/ksth/8.5)).
+
 ### Einmalzahlung nach dem Austritt
 
-Ist die Anstellung eines Gesellschafter-Geschäftsführers beendet, erfasst **Monat abrechnen** ihn nicht mehr. Für eine spätere Zahlung, etwa die Tantieme des letzten Jahres, wählst du den Monat der Zahlung und füllst die Karte **Einmalzahlung nach dem Austritt** aus. Es entsteht ein Entwurf nur mit dieser Zahlung.
+Ist die Anstellung eines Gesellschafter-Geschäftsführers beendet, erfasst **Monat abrechnen** ihn nicht mehr. Für eine spätere Zahlung, etwa die Tantieme des letzten Jahres, wählst du den Monat der Zahlung, klappst **Einmalzahlung nach dem Austritt** auf und füllst das Formular aus. Es entsteht ein Entwurf nur mit dieser Zahlung.
 
 - Steuerklasse und Kirchensteuermerkmal gelten nach dem Stand am Ende des Zahlungsmonats (R 39b.6 Abs. 3 LStR). Ruf die ELStAM dafür neu ab und ändere vorher die Stammdaten, etwa auf Steuerklasse VI, wenn die Person inzwischen einen anderen Hauptarbeitgeber hat.
 - Den voraussichtlichen Jahresarbeitslohn trägst du nach den Angaben der Person ein, Haben schlägt ihn hier nicht vor. Lohn, den die Firma im selben Jahr schon gezahlt hat, gehört dazu; fehlt er, warnt der Entwurf. In Steuerklasse VI zählt nur dieser, Lohn anderer Arbeitgeber nicht. Endete die Beschäftigung in einem früheren Jahr, sind es dann 0,00 €.
@@ -58,47 +60,50 @@ Mit Kirchensteuerpflicht trägt die Firma auch Kirchensteuer auf die pauschale L
 | Leistung | Höchstens | Was du brauchst |
 | --- | --- | --- |
 | Internetzuschuss (Satz 1 Nr. 5) | 50 € im Monat | eine schriftliche Erklärung, dass dir im Durchschnitt Kosten in dieser Höhe entstehen; sie gehört zum Lohnkonto (R 40.2 Abs. 5 LStR) |
-| Essenszuschuss für arbeitstägliche Mahlzeiten (Satz 1 Nr. 1) | 15 Mahlzeiten im Monat, je Mahlzeit 3,10 € über dem Sachbezugswert (2025: 7,50 €, 2026: 7,67 €, 2027: 7,80 €) | je Arbeitstag eine gekaufte Mahlzeit, die mindestens so viel kostet wie der Zuschuss; nicht an Tagen mit Urlaub, Krankheit oder Auswärtstätigkeit |
-| Erholungsbeihilfe (Satz 1 Nr. 3) | 156 € im Kalenderjahr | die Zahlung muss für die Erholung verwendet werden; halte das schriftlich fest |
+| Essenszuschuss für arbeitstägliche Mahlzeiten (Satz 1 Nr. 1) | 15 Mahlzeiten im Monat, je Mahlzeit 3,10 € über dem Sachbezugswert (2025: 7,50 €, 2026: 7,67 €, 2027: 7,80 €) | die Mahlzeiten sind nicht als Teil des Lohns vereinbart; je Arbeitstag eine gekaufte Mahlzeit, die mindestens so viel kostet wie der Zuschuss; nicht an Tagen mit Urlaub, Krankheit oder Auswärtstätigkeit |
+| Erholungsbeihilfe (Satz 1 Nr. 3) | 156 € im Kalenderjahr, Zahltag im Jahr der Abrechnung | die Zahlung muss für die Erholung verwendet werden, also in zeitlichem Zusammenhang mit dem Urlaub (R 40.2 Abs. 3 LStR); halte das schriftlich fest |
 
 Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Kalendermonat, nur zusätzlich zum ohnehin geschuldeten Arbeitslohn (§ 8 Abs. 2 Satz 11 EStG). In die Grenze zählen auch andere Sachbezüge des Monats, die mit dem üblichen Endpreis bewertet werden; das prüft Haben nicht. Haben hält ihn auf der Abrechnung und im Lohnkonto fest. Ausgezahlt und gebucht wird er nicht; das macht die Rechnung des Anbieters als Eingangsbeleg.
 
 - Eine pauschal versteuerte Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
 - Der Internetzuschuss muss zusätzlich zum ohnehin geschuldeten Arbeitslohn kommen, eine Umwandlung von Gehalt geht nicht.
-- Internetzuschuss, Gutschein und steuerpflichtigen Sachbezug übernimmt der nächste Entwurf, die anderen Leistungen nicht. Gehen sie nach einer Änderung der Stammdaten nicht mehr, fallen sie mit einem Hinweis weg.
+- Internetzuschuss, Gutschein und überlassenes Fahrzeug übernimmt der nächste Entwurf, die anderen Leistungen nicht. Gehen sie nach einer Änderung der Stammdaten nicht mehr, fallen sie mit einem Hinweis weg.
 - Trag den Essenszuschuss nur ein, wenn du ihn mit dem Gehalt auszahlst. Läuft er über einen Anbieter mit eigener Rechnung, wäre er sonst doppelt gebucht und ausgezahlt.
 - Vom **Essenszuschuss** ist nur der Sachbezugswert abzüglich deines Eigenanteils zu versteuern, der Rest ist steuerfrei. Beispiel 2026: 15 Mahlzeiten mit 7,67 € Zuschuss und 3,00 € Eigenanteil sind 115,05 €. Davon versteuert die Firma 15 × 1,57 € = 23,55 € mit 5,88 € Lohnsteuer und 0,32 € Soli.
 - Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
 - Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41.
 
-Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss oder Gutschein über 50 € und das vereinfachte Verfahren bei der Kirchensteuer sind nicht unterstützt.
+Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder rechnet Haben nicht.
 
-### Steuerpflichtiger Sachbezug
+Einmalzahlungen, Leistungen und Fahrzeuge brauchen eine klare Vereinbarung im Voraus. Beruhen sie nicht auf dem Anstellungsvertrag, sondern auf dem Gesellschaftsverhältnis, sind sie eine verdeckte Gewinnausschüttung und gehören nicht in die Abrechnung. Kläre das mit deiner Steuerberatung.
 
-Überlässt die Firma dem Gesellschafter-Geschäftsführer etwas zur privaten Nutzung, etwa einen E-Roller, ist das laufender Arbeitslohn. Einen [Dienstwagen](lohn-dienstwagen.md) mit Verbrennungsmotor rechnet Haben aus den Stammdaten. Für alles andere trägst du im Entwurf die Werte des Monats ein:
+### Überlassenes Fahrzeug
+
+Überlässt die Firma dem Gesellschafter-Geschäftsführer ein Fahrzeug zur privaten Nutzung, ist das laufender Arbeitslohn (Sachbezug). Einen [Dienstwagen](lohn-dienstwagen.md) mit Verbrennungsmotor rechnet Haben aus den Stammdaten. Für andere Fahrzeuge, etwa ein Elektroauto, einen E-Roller oder ein Dienstrad, trägst du im Entwurf die Werte des Monats ein:
 
 | Feld | Was du einträgst |
 | --- | --- |
-| Steuerpflichtiger Sachbezug im Monat | Wert für die Lohnsteuer. Er erhöht Brutto und Lohnsteuer und geht nach dem Netto wieder ab, weil du ihn schon hast. Bei einem lohnsteuerfreien, aber umsatzsteuerpflichtigen Bezug 0,00 €. |
-| Wert des Sachbezugs für die Umsatzsteuer | Bruttowert, aus dem Haben 19 % herausrechnet. Ohne Umsatzsteuer 0,00 €. |
-| Bezeichnung des Sachbezugs | Text auf der Entgeltabrechnung, sonst „Sachbezug“. |
+| Fahrzeug, Wert im Monat für die Lohnsteuer | Wert für die Lohnsteuer. Er erhöht Brutto und Lohnsteuer und geht nach dem Netto wieder ab, weil du ihn schon hast. Bei einem lohnsteuerfreien, aber umsatzsteuerpflichtigen Bezug 0,00 €. |
+| Fahrzeug, Wert im Monat für die Umsatzsteuer | Bruttowert, aus dem Haben 19 % herausrechnet. Ohne Umsatzsteuer 0,00 €. |
+| Bezeichnung des Fahrzeugs | Text auf der Entgeltabrechnung, sonst „Fahrzeug“. |
 
 - Haben berechnet die beiden Werte nicht und prüft sie nicht. Lass sie dir bei der ersten Abrechnung vom Steuerberater bestätigen.
 - Die Werte können sich unterscheiden: Der Listenpreis eines Elektrofahrzeugs zählt für die Lohnsteuer nur zum Teil, für die Umsatzsteuer ganz ([Abschn. 15.23 Abs. 11 UStAE](https://www.steuerschroeder.de/steuergesetze/ustae/15.23)). Fahrten zwischen Wohnung und erster Tätigkeitsstätte können den Wert erhöhen.
-- Mehrere Sachbezüge eines Monats zählst du zusammen. Ein Sachbezug zu 7 % Umsatzsteuer ist nicht unterstützt.
+- Mehrere Fahrzeuge eines Monats zählst du zusammen. Andere steuerpflichtige Sachbezüge rechnet Haben nicht.
 - Die Umsatzsteuer steht im Abrechnungsmonat in Kz 81 der [Voranmeldung](umsatzsteuer-kennzahlen.md), bei Ist und Soll, sobald die Abrechnung festgeschrieben ist. Als Kleinunternehmer bucht Haben den Wert ohne Umsatzsteuer; im [Gesamtumsatz](auswertungen-gesamtumsatz.md) zählt er.
 - Wie Haben bucht, steht unter [Sachbezug buchen](buchhaltung-buchungssaetze-lohn.md#mit-eingetragenem-sachbezug).
 
 ## Prüfen und festschreiben
 
-Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; mit [Dienstwagen](lohn-dienstwagen.md) steht der Sachbezug zwischen Netto und Auszahlung als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
+Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; zwischen Netto und Auszahlung stehen Leistungen neben dem Gehalt als Zugang und Sachbezüge als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
 
 Ändern sich danach die Stammdaten, rechnest du den Entwurf neu; ein Entwurf lässt sich nach einer Rückfrage auch löschen.
 
 **Festschreiben** (mit einer Rückfrage im Dialog) setzt das PDF, speichert es mit der Abrechnung und sperrt beides. Haben lehnt das Festschreiben ab,
 
 - solange Anschrift oder Steuer-ID fehlen, im Minijob zusätzlich Versicherungsnummer, Personengruppe oder Beitragsgruppen,
-- wenn die Stammdaten seit dem Entwurf geändert sind;
+- wenn die Stammdaten seit dem Entwurf geändert sind,
+- wenn du Angaben im Entwurf geändert, aber noch nicht neu berechnet hast,
 - wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen), bei einer Einmalzahlung eine andere Abrechnung des Jahres dazukam oder Haben nach einem Update anders rechnet.
 
 Im letzten Fall rechnest du den Entwurf neu.
@@ -122,7 +127,7 @@ Das PDF ist die Abrechnung in Textform nach § 108 Abs. 1 GewO und als Bescheini
 - Arbeitgeber, Beschäftigter mit Anschrift und Geburtsdatum, Versicherungsnummer, Beginn und im letzten Monat Ende der Beschäftigung, Abrechnungszeitraum mit Steuer- und SV-Tagen;
 - Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal und Steuer-ID; Beitragsgruppenschlüssel, Einzugsstelle, Kennziffer der Pflegeversicherung;
 - jeden Bezug mit Art und Wirkung auf Steuer-, SV- und Gesamtbrutto, die Bruttoentgelte, die gesetzlichen Abzüge (auf laufende und einmalige Bezüge getrennt), Netto und Auszahlungsbetrag;
-- mit [Dienstwagen](lohn-dienstwagen.md) den Sachbezug als Bezug und, weil er nicht ausgezahlt wird, als Abzug zwischen Netto und Auszahlungsbetrag (§ 1 Abs. 2 Nr. 6 und 7 EntgBV);
+- einen Sachbezug ([Dienstwagen](lohn-dienstwagen.md) oder eingetragen) als Bezug und, weil er nicht ausgezahlt wird, als Abzug zwischen Netto und Auszahlungsbetrag (§ 1 Abs. 2 Nr. 6 und 7 EntgBV);
 - zur Information, was der Arbeitgeber zusätzlich trägt.
 
 Rechnet Haben die Lohnsteuer eines Jahres [vorläufig](lohn.md#was-haben-abrechnet), steht das als Vermerk im PDF.

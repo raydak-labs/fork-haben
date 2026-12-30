@@ -23,7 +23,7 @@ Der Zeitraum richtet sich nach der Lohnsteuer des Vorjahres (§ 41a Abs. 2 EStG)
 | mehr als 1.080 €, höchstens 5.000 € | Kalendervierteljahr |
 | mehr als 5.000 € | Kalendermonat |
 
-Die Pauschsteuer im Minijob zählt dabei nicht mit; sie geht an die Minijob-Zentrale.
+Die pauschale Lohnsteuer auf [Leistungen neben dem Gehalt](lohn-abrechnung.md#leistungen-neben-dem-gehalt) zählt mit, die Pauschsteuer im Minijob nicht; sie geht an die Minijob-Zentrale.
 
 - **Vorschlag:** Haben schlägt den Zeitraum vor und nennt den Grund.
 

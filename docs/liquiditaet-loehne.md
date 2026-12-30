@@ -25,7 +25,7 @@ Rechnest du den Lohn extern ab und buchst ihn als Beleg, stell **Aus** ein, sons
 
 Es zählt die Auszahlung an die Beschäftigten (SKR03 1740, SKR04 3720).
 
-- **Geschäftsführer und Minijobs:** Es zählt der Betrag der Abrechnung. Fehlt sie, rechnet Haben aus den Stammdaten. Geht das nicht, etwa weil die Werte des neuen Jahres noch fehlen, schreibt Haben die letzte passende Abrechnung mit dem Monatsgehalt fort.
+- **Geschäftsführer und Minijobs:** Es zählt der Betrag der Abrechnung. Fehlt sie, rechnet Haben aus den Stammdaten und den Leistungen, die der nächste Entwurf übernimmt. Geht das nicht, etwa weil die Werte des neuen Jahres noch fehlen, schreibt Haben die letzte passende Abrechnung mit dem Monatsgehalt fort.
 - **Sozialversicherungspflichtig Beschäftigte:** Es zählen nur frühere Festschreibungen. Haben schreibt diese Beträge nicht fort.
 - **Zahltag:** der des Lohnlaufs im Monat, sonst der nach dem Muster der letzten drei Läufe, an einem Wochenende oder Feiertag der Werktag davor. Ohne einen Lauf kennt Haben keinen Zahltag und zeigt nichts. Eine [Einmalzahlung nach dem Austritt](lohn-abrechnung.md#einmalzahlung-nach-dem-austritt) hat ihren eigenen Zahltag und verschiebt die der anderen nicht.
 - **Schon Bezahltes** sieht Haben am Saldo der Lohnverbindlichkeit. Ist ein Zahltag vorbei, steht der offene Teil überfällig (nur nach dem ersten Bankumsatz).
@@ -33,7 +33,7 @@ Es zählt die Auszahlung an die Beschäftigten (SKR03 1740, SKR04 3720).
     Älteres Offenes, etwa aus der Eröffnung, steht als „Löhne aus früheren Zeiträumen“ heute.
 - Ein Monat ohne Abrechnung, dessen Zahltag vorbei ist, fällt weg.
 - Ein Eintritt oder Austritt im Lauf eines Monats und ein Monat, den Haben weder rechnen noch fortschreiben kann, stehen als Hinweis oben statt als Posten.
-- Sonderzahlungen zählen erst, wenn sie abgerechnet sind. Gab es im selben Monat des Vorjahres eine (mehr Barlohn als das Monatsgehalt; der Sachbezug Dienstwagen zählt nicht mit), nennt ein Hinweis oben den Monat.
+- Sonderzahlungen zählen erst, wenn sie abgerechnet sind. Gab es im selben Monat des Vorjahres eine (mehr Barlohn als das Monatsgehalt; Sachbezüge zählen nicht mit), nennt ein Hinweis oben den Monat.
 - Der Posten verlinkt in den Monat der Abrechnungen unter [Lohn](lohn.md); die Steuerberatung sieht nur den Text.
 
 ## Lohnsteuer und Beiträge

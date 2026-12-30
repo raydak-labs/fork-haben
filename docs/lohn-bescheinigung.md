@@ -39,7 +39,7 @@ Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht 
 | nicht unterstützt | Ein Fall, den Haben nicht sicher bescheinigt, siehe unten |
 | bereit zur Übermittlung | Die Werte stehen fest |
 | übermittelt | Die zuletzt übermittelte Bescheinigung passt zu den Abrechnungen |
-| Haben bescheinigt es nicht | Nach der Übermittlung kam eine Abrechnung dazu, mit der Haben den Fall nicht mehr unterstützt. Übermittle, was fehlt, in Mein ELSTER und vermerke es |
+| übermittelt, seitdem kam etwas dazu, das Haben nicht bescheinigt | Übermittle, was fehlt, in Mein ELSTER und vermerke es |
 | Korrektur nötig | Seit der Übermittlung ergeben die Abrechnungen andere Werte, etwa nach einem Storno |
 | storniert | Die zuletzt übermittelte Bescheinigung ist storniert; danach lässt sich eine neue übermitteln |
 
