@@ -7,7 +7,7 @@ description: >-
 
 # Monat abrechnen
 
-Schon vor dem Abrechnen steht bei [Stufe A und B](lohn.md#was-haben-abrechnet), was voraussichtlich brutto und netto herauskommt.
+Schon vor dem Abrechnen steht bei [Stufe A und B](lohn.md#was-haben-abrechnet), was voraussichtlich brutto und netto herauskommt, mit den Leistungen, die der Entwurf aus der vorigen Abrechnung übernimmt.
 
 1. Monat und Jahr rechts im Kopf wählen (‹ und › blättern nach Monaten).
 2. Den **Zahltag** eintragen.
