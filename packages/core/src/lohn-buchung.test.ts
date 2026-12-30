@@ -115,6 +115,30 @@ describe("Lohnbuchung je Abrechnung", () => {
     expect(zeilen(buche(mit("sonstige"), kr))).toEqual([[gehalt, 26_000_00, 0], ...verbindlichkeiten]);
   });
 
+  it.each([
+    ["SKR03", "4124", "4147", "4196", "1740", "1741"],
+    ["SKR04", "6024", "6067", "6037", "3720", "3730"],
+  ] as const)("%s: Leistungen neben dem Gehalt und ihre pauschale Steuer auf eigenen Konten", (kr, gehalt, leistung, steuer, verbLohn, verbLohnsteuer) => {
+    const a = abrechnung(
+      { ...GGF, konfession: null },
+      {
+        zahltag: "2026-10-28",
+        leistungen: [
+          { art: "internet", betrag: 50_00 },
+          { art: "erholung", betrag: 156_00, bisher: 0 },
+        ],
+      },
+    );
+    // Pauschal 12,50 + 39,00 € Lohnsteuer und 0,68 + 2,14 € Soli (leistungen.test.ts)
+    expect(zeilen(buche(a, kr))).toEqual([
+      [gehalt, 6000_00, 0],
+      [leistung, 206_00, 0],
+      [steuer, 54_32, 0],
+      [verbLohn, 0, 6000_00 - 1289_33 + 206_00],
+      [verbLohnsteuer, 0, 1289_33 + 54_32],
+    ]);
+  });
+
   it("SKR04: Lohnsteuer auf 3730, nie auf SKR03 3730 Erhaltene Skonti", () => {
     expect(LOHN_KONTEN.SKR04.verbLohnsteuer).toBe("3730");
     expect(LOHN_KONTEN.SKR03.verbLohnsteuer).toBe("1741");

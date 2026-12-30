@@ -2,6 +2,7 @@ import { erstesJahrAltersentlastung, lohnkirchensteuer, lohnsteuer, type Lohnste
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
 import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
+import { ausgezahlteLeistungen, pauschalBesteuerteLeistungen, rechneLeistungen } from "./leistungen.ts";
 import { rechneEinmalzahlung } from "./sonstiger-bezug.ts";
 import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnDienstwagen, LohnStammdaten } from "./typen.ts";
 
@@ -12,6 +13,8 @@ export type {
   Einmalzahlung,
   EinmalzahlungArt,
   Konfession,
+  LeistungArt,
+  LeistungEingabe,
   Lohnabrechnung,
   LohnabrechnungEingabe,
   LohnabrechnungErgebnis,
@@ -22,6 +25,15 @@ export type {
 export { DIENSTWAGEN_LISTENPREIS_MIN, dienstwagenMonatswert, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
 export { einmalzahlungAus, laufendesEntgelt, sonstigeBezuege, voraussichtlicherJahresarbeitslohn } from "./sonstiger-bezug.ts";
 export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
+export {
+  ausgezahlteLeistungen,
+  ERHOLUNG_HOECHSTENS,
+  INTERNET_HOECHSTENS,
+  leistungVon,
+  pauschaleSteuer,
+  pauschalBesteuerteLeistungen,
+  wiederkehrendeLeistungen,
+} from "./leistungen.ts";
 
 /*
  * Lohnabrechnung eines Monats aus den Stammdaten eines Mitarbeiters. Gerechnet wird nur mit den Rechenkernen
@@ -164,9 +176,10 @@ const plus = (a: Steuern, b: Steuern | undefined): Steuern =>
   b ? { lohnsteuer: a.lohnsteuer + b.lohnsteuer, soli: a.soli + b.soli, kirchensteuer: a.kirchensteuer + b.kirchensteuer } : a;
 
 /**
- * Abrechnung eines ganzen Monats mit laufendem Entgelt und auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts). Zum Barlohn
- * kommt beim Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen (dienstwagen.ts): Er zählt zum Gesamtbrutto
- * und zum steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil er nicht ausgezahlt wird. Andere Sachbezüge,
+ * Abrechnung eines ganzen Monats mit laufendem Entgelt, auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts) und Leistungen neben
+ * dem Gehalt (leistungen.ts). Zum Barlohn kommt beim Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen
+ * (dienstwagen.ts): Er zählt zum Gesamtbrutto und zum steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil
+ * er nicht ausgezahlt wird. Andere Sachbezüge,
  * Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
@@ -189,13 +202,16 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   if ("ok" in laufend) return laufend;
   const einmal = e.einmalzahlung ? rechneEinmalzahlung(e, e.einmalzahlung, lohnsteuerEingabe(e, entgelt)) : null;
   if (einmal && "ok" in einmal) return einmal;
+  const leistungen = rechneLeistungen(e);
+  if ("ok" in leistungen) return leistungen;
   const st = plus(laufend, einmal?.bestandteil.sonstigerBezug);
   const brutto = entgelt + (einmal?.bestandteil.betrag ?? 0);
   const { ok: _, ...beitraege } = sv;
   const pauschal = s.art === "minijob";
   const netto = brutto - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
   const zuschuss = s.kv.art === "privat" ? s.kv.arbeitgeberzuschuss : 0;
-  const auszahlung = netto + zuschuss - sachbezugKfz;
+  const bestandteile = [bestandteil(s, barlohn), ...sachbezuege, ...(einmal ? [einmal.bestandteil] : []), ...leistungen.bestandteile];
+  const auszahlung = netto + ausgezahlteLeistungen(bestandteile) + zuschuss - sachbezugKfz;
   if (auszahlung < 0) {
     return fehler(
       "nicht-unterstuetzt",
@@ -206,11 +222,11 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   return {
     ok: true,
     stufe: pauschal ? "B" : "A",
-    bestandteile: [bestandteil(s, barlohn), ...sachbezuege, ...(einmal ? [einmal.bestandteil] : [])],
+    bestandteile,
     brutto,
     steuerBrutto: pauschal ? 0 : brutto,
     svBrutto: s.art === "ggf" ? 0 : entgelt,
-    pauschalBrutto: pauschal ? entgelt : 0,
+    pauschalBrutto: pauschal ? entgelt : pauschalBesteuerteLeistungen(bestandteile),
     sachbezugKfz,
     ...st,
     sv: beitraege,

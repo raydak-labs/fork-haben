@@ -31,12 +31,19 @@ import {
  *
  * Pflicht laut Regeln: Kz 42 (oder 41/44), Kz 48, Kz 49, Kz 83 und Kz 86, auch mit 0; zu Kz 42, 49 und jeder Kirchensteuer
  * ungleich 0 die Aufteilung nach Vorjahr, laufendem Jahr und Folgejahr (Regeln LStA_Kz42_SummeOhneEinzelwert usw.).
+ * Pauschale Lohnsteuer (Kz 41) geht nur in die Ausfüllliste für Mein ELSTER, nicht über ERiC (buildLStAXml).
  * Kirchensteuer mit 0 lässt Haben weg (Nullwert-Hinweise LStA_Kz61_Nullwertangabe_Hinweis usw.).
  */
 
 /** Jahre mit Schema; LStA_2027 kennt ERiC erst ab 45 (Plugin libcheckLStA_2027) */
 export const LSTA_JAHRE = [2026, 2027] as const;
 export const LSTA_JAHRE_TEXT = new Intl.ListFormat("de", { type: "conjunction" }).format(LSTA_JAHRE.map(String));
+
+export const LSTA_NUR_MEIN_ELSTER =
+  "Pauschale Lohnsteuer (Kz 41) übermittelt Haben noch nicht über ERiC. Gib die Anmeldung mit der Ausfüllliste in Mein ELSTER ab.";
+
+/** Geht die Anmeldung nur in Mein ELSTER? */
+export const nurMeinElster = (k: LstaKennzahlen): boolean => pauschal(k) !== 0;
 
 export interface LStAInput {
   zeitraum: LstaZeitraum;
@@ -67,6 +74,8 @@ function aufgeteilt(kz: string, teile: Jahresteile, pflicht: boolean): string[] 
   ];
 }
 
+const pauschal = (k: LstaKennzahlen): Cents => (k.kz41 ? summeJahresteile(k.kz41) : 0);
+
 function pruefen(input: Omit<LStAInput, "produktVersion" | "test">): void {
   checkSteuernummer13(input.steuernummer13);
   const { year } = input.zeitraum;
@@ -76,7 +85,7 @@ function pruefen(input: Omit<LStAInput, "produktVersion" | "test">): void {
   const k = input.kennzahlen;
   const kirche = summeJahresteile(k.kirche.kz61) + summeJahresteile(k.kirche.kz62) + summeJahresteile(k.kirche.kz63);
   // Summenregeln LStA_Kz48_Summenplausi und LStA_Kz83_Summenplausi
-  if (k.kz48 !== summeJahresteile(k.kz42) || k.kz83 !== k.kz48 + summeJahresteile(k.kz49) + kirche) {
+  if (k.kz48 !== summeJahresteile(k.kz42) + pauschal(k) || k.kz83 !== k.kz48 + summeJahresteile(k.kz49) + kirche) {
     throw new ElsterEingabeError("Die Summen der Lohnsteuer-Anmeldung (Kz 48, Kz 83) passen nicht zu den Einzelbeträgen.");
   }
   if (!Number.isInteger(k.kz86) || k.kz86 < 0 || k.kz86 > 9_999_999) throw new ElsterEingabeError(`Zahl der Arbeitnehmer ungültig: ${k.kz86}`);
@@ -86,7 +95,7 @@ function pruefen(input: Omit<LStAInput, "produktVersion" | "test">): void {
 /** Kz 48, Soli und Kirchensteuer in der Reihenfolge des Schemas (in beiden Jahren 48, 49, 61, 62, 63, 83) */
 function betraege(k: LstaKennzahlen): { lohnsteuer: string[]; rest: string[] } {
   return {
-    lohnsteuer: aufgeteilt("Kz42", k.kz42, true),
+    lohnsteuer: [...aufgeteilt("Kz42", k.kz42, true), ...(k.kz41 ? aufgeteilt("Kz41", k.kz41, false) : [])],
     rest: [
       element("Kz48", betrag(k.kz48)),
       ...aufgeteilt("Kz49", k.kz49, true),
@@ -149,6 +158,8 @@ export function lstaNutzdaten(input: Omit<LStAInput, "produktVersion" | "test">)
 }
 
 export function buildLStAXml(input: LStAInput): string {
+  // Aufbau und Platz von Kz 41 im Schema sind nicht geprüft; erst freigeben, wenn ERiC eine Anmeldung damit angenommen hat
+  if (pauschal(input.kennzahlen) !== 0) throw new ElsterEingabeError(LSTA_NUR_MEIN_ELSTER);
   const nutzdaten = lstaNutzdaten(input);
   const dl = input.datenlieferant;
   return elsterXml(
@@ -176,6 +187,7 @@ export interface LstaAusfuellFeld {
 /** Bezeichnungen laut Jahresdokumentation LStA_2026, Blatt „Anmeldungssteuern - Texte“ */
 const BEZEICHNUNG: Record<string, string> = {
   Kz10: "Berichtigte Anmeldung",
+  Kz41: "Summe der pauschalen Lohnsteuer (ohne § 37b EStG)",
   Kz42: "Summe der einzubehaltenden Lohnsteuer",
   Kz48: "Verbleiben",
   Kz49: "Solidaritätszuschlag",
@@ -189,7 +201,7 @@ const TEIL: Record<string, string> = { Vorjahr: "Vorjahr", lfdJahr: "laufendes J
 
 /**
  * Die Werte der Anmeldung in der Reihenfolge des Formulars, für die Abgabe in Mein ELSTER ohne eigene Hersteller-ID.
- * Gelesen aus denselben Nutzdaten, die Haben über ERiC senden würde; Kz 09 gehört nicht ins Formular.
+ * Gelesen aus denselben Nutzdaten, die Haben über ERiC senden würde, dazu Kz 41; Kz 09 gehört nicht ins Formular.
  */
 export function lstaAusfuellliste(input: Pick<LStAInput, "zeitraum" | "steuernummer13" | "kennzahlen" | "berichtigt" | "datenlieferant">): {
   zeitraum: string;

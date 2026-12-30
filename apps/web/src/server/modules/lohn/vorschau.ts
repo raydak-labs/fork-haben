@@ -3,6 +3,9 @@ import {
   einzugsstelle,
   LOHN_KONTEN,
   monatsgrenzen,
+  pauschaleSteuer,
+  wiederkehrendeLeistungen,
+  type Bestandteil,
   type Cents,
   type LohnAnteil,
   type LohnLauf,
@@ -78,10 +81,16 @@ async function turnusJe(heute: string, bis: string): Promise<Record<number, Lsta
   return turnus;
 }
 
+/** Was der Arbeitgeber für Leistungen neben dem Gehalt zusätzlich an das Finanzamt zahlt */
+const pauschal = (bestandteile: readonly Bestandteil[]): Cents => {
+  const { lohnsteuer, soli } = pauschaleSteuer(bestandteile);
+  return lohnsteuer + soli;
+};
+
 /** Nicht stornierte Abrechnungen mit dem, was die Vorschau braucht; ohne Namen und PDF */
-function abrechnungenOhneStorno() {
+async function abrechnungenOhneStorno() {
   const p = schema.payslips;
-  return db
+  const rows = await db
     .select({
       id: p.id,
       employeeId: p.employeeId,
@@ -92,14 +101,15 @@ function abrechnungenOhneStorno() {
       lohnsteuer: sql<number>`${p.lohnsteuer} + ${p.soli} + ${p.kirchensteuer}`.mapWith(Number),
       sozialversicherung: sql<number>`${p.svArbeitnehmer} + ${p.svArbeitgeber}`.mapWith(Number),
       mitarbeiter: p.mitarbeiter,
-      brutto: p.brutto,
       bestandteile: p.bestandteile,
+      brutto: p.brutto,
       monatsgehalt: sql<number>`(${p.mitarbeiter} -> 'lohn' ->> 'monatsgehalt')::bigint`.mapWith(Number),
       festgeschrieben: sql<boolean>`${p.lockedAt} is not null`,
     })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
     .where(and(isNull(schema.payslipCancellations.id), ohneAlteEntwuerfe()));
+  return rows.map((r) => ({ ...r, lohnsteuer: r.lohnsteuer + pauschal(r.bestandteile) }));
 }
 
 type Abrechnung = Awaited<ReturnType<typeof abrechnungenOhneStorno>>[number];
@@ -109,15 +119,19 @@ type Mitarbeiter = typeof schema.employees.$inferSelect;
 const barlohn = (a: Pick<Abrechnung, "brutto" | "bestandteile">) => a.brutto - sachbezugKfzAus(a.bestandteile);
 
 /**
- * Ein ganzer Monat ohne Abrechnung: aus den Stammdaten gerechnet, sonst die letzte Abrechnung mit dem regulären
- * Monatsgehalt fortgeschrieben (eine mit anderem Entgelt, etwa einer Einmalzahlung, nicht), sonst eine Lücke
+ * Ein ganzer Monat ohne Abrechnung: aus den Stammdaten und den monatlichen Leistungen der vorigen Abrechnung gerechnet,
+ * sonst die letzte Abrechnung mit dem regulären Monatsgehalt fortgeschrieben (eine mit anderem Entgelt, einer Einmalzahlung
+ * oder Erholungsbeihilfe nicht), sonst eine Lücke
  */
 function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnungen: Abrechnung[], land: Bundesland | null): LohnAnteil | LohnLuecke {
   const stelle = einzugsstelle(payslipMitarbeiter(e));
   if (e.art === "beschaeftigt") return { jahr, monat, grund: "unbekannt", einzugsstelle: stelle };
-  const r = land ? berechne(e, jahr, monat, land) : null;
+  const vorher = abrechnungen
+    .filter((a) => a.employeeId === e.id && a.mitarbeiter.lohn.art !== "beschaeftigt" && nummer(a.jahr, a.monat) < nummer(jahr, monat))
+    .sort((a, b) => nummer(b.jahr, b.monat) - nummer(a.jahr, a.monat));
+  const r = land ? berechne(e, jahr, monat, land, { leistungen: wiederkehrendeLeistungen(vorher[0]?.bestandteile ?? []) }) : null;
   if (r?.ok) {
-    const lohnsteuer = r.lohnsteuer + r.soli + r.kirchensteuer;
+    const lohnsteuer = r.lohnsteuer + r.soli + r.kirchensteuer + pauschal(r.bestandteile);
     return {
       jahr,
       monat,
@@ -128,12 +142,7 @@ function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnunge
       einzugsstelle: stelle,
     };
   }
-  const letzte = abrechnungen
-    .filter(
-      (a) =>
-        a.employeeId === e.id && a.mitarbeiter.lohn.art !== "beschaeftigt" && barlohn(a) === a.monatsgehalt && nummer(a.jahr, a.monat) < nummer(jahr, monat),
-    )
-    .sort((a, b) => nummer(b.jahr, b.monat) - nummer(a.jahr, a.monat))[0];
+  const letzte = vorher.find((a) => barlohn(a) === a.monatsgehalt && a.bestandteile.every((b) => b.laufend));
   if (!letzte) return { jahr, monat, grund: "unbekannt", einzugsstelle: stelle };
   const { auszahlung: betrag, lohnsteuer, sozialversicherung } = letzte;
   return { jahr, monat, betrag, herkunft: "fortgeschrieben", lohnsteuer, sozialversicherung, einzugsstelle: stelle };

@@ -18,6 +18,8 @@ import type { Bundesland } from "./steuernummer.ts";
  *   zufließt (R 39b.2 Abs. 1 Nr. 7 LStR). Später gezahlt, oder im Voraus für einen Monat des Folgejahres, ist er ein
  *   sonstiger Bezug des Zahlungsjahres (R 39b.2 Abs. 2 Satz 2 Nr. 8 LStR, § 38a Abs. 1 Satz 3 EStG), den die
  *   Lohnabrechnung nicht als solchen rechnet: nicht unterstützt statt in der falschen Spalte gemeldet.
+ * - Pauschale Lohnsteuer auf Leistungen (§ 40 Abs. 2 EStG) steht für sich in Kz 41 (Vordruck 2026, Zeile 19 „Summe der
+ *   pauschalen Lohnsteuer - ohne § 37b EStG“), ihr Soli in Kz 49.
  * - Die Pauschsteuer von 2 % im Minijob (§ 40a Abs. 2 EStG) gehört nicht in die Lohnsteuer-Anmeldung: Sie geht mit den
  *   Beiträgen an die Minijob-Zentrale (§ 40a Abs. 6 EStG). Der Minijobber zählt aber bei der Zahl der Arbeitnehmer
  *   (Kz 86): laut Vordruck einschließlich der an die Deutsche Rentenversicherung Knappschaft-Bahn-See gemeldeten
@@ -201,6 +203,8 @@ export interface LstaAbrechnung {
   soli: Cents;
   kirchensteuer: Cents;
   konfession: Konfession | null;
+  /** Vom Arbeitgeber getragen, in `lohnsteuer` und `soli` nicht enthalten */
+  pauschal?: { lohnsteuer: Cents; soli: Cents };
 }
 
 /** Ein Betrag getrennt nach dem Kalenderjahr des Bezugs, wie die Felder _Vorjahr, _lfdJahr, _Folgejahr */
@@ -228,10 +232,12 @@ export const LSTA_KIRCHE_KZ: Record<Konfession, LstaKircheKz> = { ev: "kz61", lt
 const OHNE_KZ63: readonly Bundesland[] = ["HB", "MV", "SN", "ST", "TH"];
 
 export interface LstaKennzahlen {
+  /** Pauschale Lohnsteuer; fehlt ohne sie, auch in früher gespeicherten Anmeldungen */
+  kz41?: Jahresteile;
   kz42: Jahresteile;
   kz49: Jahresteile;
   kirche: Record<LstaKircheKz, Jahresteile>;
-  /** Verbleiben: Kz 41 + 42 + 44 − 33 − 45; Haben kennt nur Kz 42 */
+  /** Verbleiben: Kz 41 + 42 + 44 − 33 − 45; Haben kennt nur Kz 41 und 42 */
   kz48: Cents;
   /** Gesamtbetrag: Kz 47 + 48 + 49 + Kirchensteuer */
   kz83: Cents;
@@ -261,6 +267,7 @@ const tag = (iso: string) => iso.split("-").reverse().join(".");
 export function lstaKennzahlen(input: { zeitraum: LstaZeitraum; bundesland: Bundesland; abrechnungen: readonly LstaAbrechnung[] }): LstaErgebnis {
   const { zeitraum, bundesland } = input;
   const probleme = new Set<string>();
+  const kz41 = leer();
   const kz42 = leer();
   const kz49 = leer();
   const kirche: Record<LstaKircheKz, Jahresteile> = { kz61: leer(), kz62: leer(), kz63: leer() };
@@ -276,7 +283,8 @@ export function lstaKennzahlen(input: { zeitraum: LstaZeitraum; bundesland: Bund
       continue;
     }
     kz42[teil] += a.lohnsteuer;
-    kz49[teil] += a.soli;
+    kz41[teil] += a.pauschal?.lohnsteuer ?? 0;
+    kz49[teil] += a.soli + (a.pauschal?.soli ?? 0);
     if (a.kirchensteuer !== 0) {
       if (!a.konfession) {
         probleme.add("Kirchensteuer ohne Kirchensteuermerkmal in einer Abrechnung.");
@@ -290,11 +298,12 @@ export function lstaKennzahlen(input: { zeitraum: LstaZeitraum; bundesland: Bund
     }
   }
   if (probleme.size > 0) return { ok: false, probleme: [...probleme] };
-  const kz48 = summeJahresteile(kz42);
+  const kz48 = summeJahresteile(kz41) + summeJahresteile(kz42);
   const kirchensteuer = Object.values(kirche).reduce((s, t) => s + summeJahresteile(t), 0);
   return {
     ok: true,
     kennzahlen: {
+      ...(summeJahresteile(kz41) !== 0 ? { kz41 } : {}),
       kz42,
       kz49,
       kirche,
@@ -310,6 +319,7 @@ export function lstaKennzahlenGleich(a: LstaKennzahlen, b: LstaKennzahlen): bool
   // Feld für Feld: jsonb in Postgres ordnet die Schlüssel um
   const teile = (x: Jahresteile, y: Jahresteile) => x.vorjahr === y.vorjahr && x.lfdJahr === y.lfdJahr && x.folgejahr === y.folgejahr;
   return (
+    teile(a.kz41 ?? leer(), b.kz41 ?? leer()) &&
     teile(a.kz42, b.kz42) &&
     teile(a.kz49, b.kz49) &&
     (["kz61", "kz62", "kz63"] as const).every((kz) => teile(a.kirche[kz], b.kirche[kz])) &&

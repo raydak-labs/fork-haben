@@ -13,7 +13,8 @@ import { type Cents, toCsv } from "../money.ts";
  *   (`lohnkontoSachbezug`). Einen Abgabeort nennt das Lohnkonto nicht.
  *   Einmalzahlungen stehen zusätzlich für sich, weil sie anders besteuert sind (§ 39b Abs. 3 EStG).
  * - Abs. 2 Nr. 4: steuerfreie Bezüge; Haben rechnet keine, die Spalte bleibt 0.
- * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG, Minijob) und die Pauschsteuer.
+ * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG im Minijob, § 40 Abs. 2 EStG für Leistungen neben dem
+ *   Gehalt) und die Pauschsteuer, für Leistungen mit Soli.
  * Freibeträge aus den ELStAM (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der
  * Großbuchstabe U (Abs. 2 Nr. 2) kommen in den Fällen, die Haben abrechnet, nicht vor. Einen Eintrag zum
  * Altersentlastungsbetrag (§ 24a EStG) verlangt § 4 LStDV nicht.

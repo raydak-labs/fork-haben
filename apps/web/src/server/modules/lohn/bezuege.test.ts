@@ -124,6 +124,33 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     ]);
   });
 
+  it("Internetzuschuss und Erholungsbeihilfe: Buchung, Lohnkonto, Anmeldung und Übernahme in den nächsten Monat", async () => {
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
+    const p = await entwurf(id, 8);
+    const erholung = { art: "erholung", betrag: 156_00 } as const;
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [{ art: "internet", betrag: 50_00 }, erholung] });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    const netto = 6000_00 - 1289_33;
+    // Pauschal 51,50 € Lohnsteuer und 2,82 € Soli (leistungen.test.ts)
+    expect(await buchung(p.id)).toEqual([
+      ["3720", 0, netto + 206_00],
+      ["3730", 0, 1289_33 + 54_32],
+      ["6024", 6000_00, 0],
+      ["6037", 54_32, 0],
+      ["6067", 206_00, 0],
+    ]);
+    const [zeile] = (await lohn.lohnkontoDesJahres(id, 2026))!.konto.zeilen;
+    expect(zeile).toMatchObject({ brutto: 6000_00, steuerBrutto: 6000_00, pauschalBrutto: 206_00, pauschsteuer: 54_32, lohnsteuer: 1289_33 });
+
+    const anmeldung = await lohn.lstaOverview({ year: 2026, zeitraum: 8 }, heute);
+    expect(anmeldung.kennzahlen).toMatchObject({ kz41: { lfdJahr: 51_50 }, kz42: { lfdJahr: 1289_33 }, kz49: { lfdJahr: 2_82 }, kz83: 1289_33 + 54_32 });
+    expect(anmeldung.nurMeinElster).toBe(true);
+
+    const september = await entwurf(id, 9);
+    expect(september.auszahlung).toBe(netto + 50_00);
+    await expect(lohn.entwurfNeuBerechnen(actor, { id: september.id, leistungen: [erholung] })).rejects.toThrow(/schon 156,00 € abgerechnet/);
+  });
+
   it("weist eine Einmalzahlung mit Zahltag im Folgejahr ab, auch wenn sich der Zahltag erst danach ändert", async () => {
     const id = await lohn.saveEmployee(actor, null, GGF);
     const p = await entwurf(id, 12);

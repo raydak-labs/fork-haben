@@ -42,8 +42,9 @@ Getrennt wird nach dem Jahr, in dem der Abrechnungsmonat endet (§ 38a Abs. 1 Sa
 | Kz | Inhalt |
 | --- | --- |
 | 42 | Lohnsteuer, aufgeteilt nach Vorjahr und laufendem Jahr (Folgejahr bleibt leer) |
-| 48 | Verbleiben, hier gleich Kz 42 |
-| 49 | Solidaritätszuschlag, aufgeteilt wie Kz 42 |
+| 41 | Pauschale Lohnsteuer auf [Leistungen neben dem Gehalt](lohn-abrechnung.md#leistungen-neben-dem-gehalt), nur wenn es sie gibt |
+| 48 | Verbleiben, hier Kz 41 und 42 zusammen |
+| 49 | Solidaritätszuschlag, auch auf die pauschale Lohnsteuer, aufgeteilt wie Kz 42 |
 | 61 | Evangelische Kirchensteuer (Merkmale ev, lt, rf) |
 | 62 | Römisch-katholische Kirchensteuer |
 | 63 | Alt-katholische Kirchensteuer |
@@ -70,10 +71,14 @@ Haben meldet diese Fälle als Fehler, statt falsch anzumelden:
 
 - Lohn des Vorjahres mit Zahltag später als drei Wochen nach Jahresende und Lohn des Folgejahres, der im Voraus gezahlt ist: Beides ist ein sonstiger Bezug (R 39b.2 Abs. 2 Satz 2 Nr. 8 LStR), Lohn anderer Jahre ebenso.
 - Alt-katholische Kirchensteuer in Bremen, Mecklenburg-Vorpommern, Sachsen, Sachsen-Anhalt und Thüringen: Dort sieht die Anmeldung Kz 63 nicht vor.
-- Pauschale Lohnsteuer (Kz 41, 44), pauschale Kirchensteuer (Kz 47), der Förderbetrag zur betrieblichen Altersversorgung (Kz 45, 90) und die Kürzung für Handelsschiffe (Kz 33): Solche Bezüge rechnet Haben nicht ab.
+- Pauschale Lohnsteuer nach § 37b EStG (Kz 44), pauschale Kirchensteuer (Kz 47), der Förderbetrag zur betrieblichen Altersversorgung (Kz 45, 90) und die Kürzung für Handelsschiffe (Kz 33): Solche Bezüge rechnet Haben nicht ab.
 - Echt senden vor Ablauf des Zeitraums.
 
 Die Steuernummer ist die aus den Firmendaten; meldet das Finanzamt die Lohnsteuer unter einer eigenen Steuernummer der Betriebsstätte an, gibst du in Mein ELSTER ab.
+
+## Pauschale Lohnsteuer: nur in Mein ELSTER
+
+Enthält der Zeitraum pauschale Lohnsteuer (Kz 41), prüft und sendet Haben die Anmeldung noch nicht über ERiC. Die Seite zeigt dann immer die Ausfüllliste, auch mit eigener Hersteller-ID. Hat das Formular bei Kz 41 keine Felder für die Jahre, trägst du nur die Summe ein.
 
 ## Ohne Hersteller-ID: Mein ELSTER
 

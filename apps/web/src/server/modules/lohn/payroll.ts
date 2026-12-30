@@ -16,7 +16,16 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { PayslipMitarbeiter } from "../../db/schema.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { abrechnungPdf } from "./abrechnung-pdf.ts";
-import { type Bezuege, bezuegeAus, bezuegeEingabe, einmalzahlungSchema, type Lohnmonat } from "./bezuege.ts";
+import {
+  type Bezuege,
+  bezuegeAus,
+  bezuegeEingabe,
+  einmalzahlungSchema,
+  leistungSchema,
+  type Lohnmonat,
+  uebernommeneLeistungen,
+  type Zusatz,
+} from "./bezuege.ts";
 import { bucheAbrechnung, bucheStorno, gebuchteAbrechnungen } from "./buchung.ts";
 import { type Employee, fehlendeAngaben, hinweiseZuStammdaten, LohnError, payslipMitarbeiter } from "./employees.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
@@ -45,6 +54,7 @@ export const entwurfSchema = z.object({
   entgelt: inCents(z.number().int().min(1, "Entgelt fehlt").max(10_000_000_00)).nullable().default(null),
   /** Alle Einträge zusammen: Was fehlt, steht danach nicht mehr im Entwurf */
   einmalzahlung: einmalzahlungSchema.nullable().default(null),
+  leistungen: z.array(leistungSchema).max(10).default([]),
 });
 export const festschreibenSchema = z.object({ id: z.uuid() });
 export const stornoSchema = z.object({ id: z.uuid(), grund: z.string().trim().max(500).default("") });
@@ -70,7 +80,7 @@ export function berechne(
   year: number,
   month: number,
   land: Bundesland,
-  mehr: Pick<LohnabrechnungEingabe, "entgelt" | "zahltag" | "einmalzahlung"> = {},
+  mehr: Zusatz & Pick<LohnabrechnungEingabe, "entgelt"> = {},
 ): LohnabrechnungErgebnis & { mitarbeiter: PayslipMitarbeiter } {
   const mitarbeiter = payslipMitarbeiter(e);
   const fehler = stammdatenFehler(mitarbeiter);
@@ -231,7 +241,8 @@ async function lohnlauf(tx: Tx, year: number, month: number, zahltag: string): P
 }
 
 /**
- * Rechnet den Monat für die Stufen A und B ohne aktive Abrechnung und legt Entwürfe an. Wer sich nicht rechnen lässt,
+ * Rechnet den Monat für die Stufen A und B ohne aktive Abrechnung und legt Entwürfe an, mit den monatlichen Leistungen
+ * der vorigen Abrechnung. Wer sich nicht rechnen lässt,
  * steht mit dem Grund in `fehler`; für ihn entsteht nichts.
  */
 export async function abrechnen(actor: string, input: z.input<typeof abrechnenSchema>) {
@@ -268,7 +279,7 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
     for (const e of employees) {
       const { aktiv, offenStorniert } = stand(payslips.filter((p) => p.employeeId === e.id));
       if (aktiv) continue;
-      const r = berechne(e, year, month, land);
+      const r = berechne(e, year, month, land, { zahltag, leistungen: await uebernommeneLeistungen(tx, e.id, year, month) });
       if (!r.ok) {
         fehler.push({ name: `${e.vorname} ${e.nachname}`, meldung: r.meldung });
         continue;
@@ -290,7 +301,7 @@ async function entwurfZumAendern(tx: Tx, id: string): Promise<{ p: Payslip; e: E
   return { p, e: e! };
 }
 
-/** Rechnet einen Entwurf mit den aktuellen Stammdaten neu, auf Wunsch mit anderem Entgelt und einer Einmalzahlung */
+/** Rechnet einen Entwurf mit den aktuellen Stammdaten neu, auf Wunsch mit anderem Entgelt, einer Einmalzahlung und Leistungen */
 export async function entwurfNeuBerechnen(actor: string, input: z.input<typeof entwurfSchema>): Promise<void> {
   const { id, entgelt, ...bezuege } = entwurfSchema.parse(input);
   await withActor(actor, async (tx) => {

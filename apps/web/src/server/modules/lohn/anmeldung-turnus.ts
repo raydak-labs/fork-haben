@@ -1,13 +1,14 @@
 import {
   ersterVollerMonat,
   lstaTurnusVorschlag,
+  pauschaleSteuer,
   volleMonateImJahr,
   type LstaTurnus,
   type LstaTurnusVorschlag,
   kalenderjahrZeitraum,
   kalenderjahr,
 } from "@haben/core";
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { beginnDerBuecher } from "../buchhaltung/index.ts";
 
@@ -16,15 +17,15 @@ import { beginnDerBuecher } from "../buchhaltung/index.ts";
  * oder des ersten vollen Monats, Einstellung und schon gesendete Anmeldungen (anmeldung.ts).
  */
 
-/** Lohnsteuer der festgeschriebenen, nicht stornierten Abrechnungen eines Lohnzahlungszeitraums (Jahr, optional Monat) */
+/** Lohnsteuer einschließlich der pauschalen (§ 40 EStG) der festgeschriebenen, nicht stornierten Abrechnungen eines Lohnzahlungszeitraums (Jahr, optional Monat) */
 async function lohnsteuerFuer(year: number, month: number | null, q: Db | Tx): Promise<number> {
   const p = schema.payslips;
-  const [row] = await q
-    .select({ summe: sql<string>`coalesce(sum(${p.lohnsteuer}), 0)` })
+  const rows = await q
+    .select({ lohnsteuer: p.lohnsteuer, bestandteile: p.bestandteile })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
     .where(and(isNotNull(p.lockedAt), isNull(schema.payslipCancellations.id), eq(p.year, year), month === null ? undefined : eq(p.month, month)));
-  return Number(row?.summe ?? 0);
+  return rows.reduce((summe, row) => summe + row.lohnsteuer + pauschaleSteuer(row.bestandteile).lohnsteuer, 0);
 }
 
 /**

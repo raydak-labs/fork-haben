@@ -1,32 +1,71 @@
-import { amountError, type Bestandteil, EINMALZAHLUNGEN, type EinmalzahlungArt, einmalzahlungAus, formatDecimal, parseEuro } from "@haben/core";
+import {
+  amountError,
+  type Bestandteil,
+  EINMALZAHLUNGEN,
+  type EinmalzahlungArt,
+  einmalzahlungAus,
+  ERHOLUNG_HOECHSTENS,
+  formatDecimal,
+  formatEuro,
+  INTERNET_HOECHSTENS,
+  type LeistungArt,
+  leistungVon,
+  parseEuro,
+} from "@haben/core";
 import type { entwurfNeuBerechnenFn } from "../../server/functions/lohn.ts";
 import { Field } from "../Field.tsx";
 
 /* Bezüge eines Entwurfs neben dem Monatsgehalt, als Text im Formular „Entwurf neu berechnen“ */
 
 type Entwurf = Parameters<typeof entwurfNeuBerechnenFn>[0]["data"];
-type Bezuege = Pick<Entwurf, "einmalzahlung">;
+type Bezuege = Pick<Entwurf, "einmalzahlung" | "leistungen">;
 
 export interface BezuegeWerte {
   einmalArt: EinmalzahlungArt | "";
   einmalBezeichnung: string;
   einmalBetrag: string;
   jahresarbeitslohn: string;
+  internet: string;
+  erholung: string;
 }
 
 export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte {
   const e = einmalzahlungAus(bestandteile);
+  const leistung = (art: LeistungArt) => {
+    const betrag = leistungVon(bestandteile, art);
+    return betrag > 0 ? formatDecimal(betrag) : "";
+  };
   return {
     einmalArt: e?.art ?? "",
     einmalBezeichnung: e?.bezeichnung ?? "",
     einmalBetrag: e ? formatDecimal(e.betrag) : "",
     jahresarbeitslohn: e && !e.geschaetzt ? formatDecimal(e.jahresarbeitslohn) : "",
+    internet: leistung("internet"),
+    erholung: leistung("erholung"),
   };
 }
 
+type Gelesen<T> = ({ ok: true } & T) | { ok: false; meldung: string };
+
 /** Eingabe für den Server oder die Meldung zum ersten Feld, das sich nicht lesen lässt */
-export function leseBezuege(w: BezuegeWerte): { ok: true; bezuege: Bezuege } | { ok: false; meldung: string } {
-  if (!w.einmalArt) return { ok: true, bezuege: { einmalzahlung: null } };
+export function leseBezuege(w: BezuegeWerte): Gelesen<{ bezuege: Bezuege }> {
+  const einmal = leseEinmalzahlung(w);
+  if (!einmal.ok) return einmal;
+  const leistungen: NonNullable<Bezuege["leistungen"]> = [];
+  for (const [art, name] of [
+    ["internet", "den Internetzuschuss"],
+    ["erholung", "die Erholungsbeihilfe"],
+  ] as const) {
+    if (!w[art].trim()) continue;
+    const betrag = parseEuro(w[art]);
+    if (!betrag || betrag < 0) return { ok: false, meldung: amountError(name, undefined, { optional: true }) };
+    leistungen.push({ art, betrag });
+  }
+  return { ok: true, bezuege: { einmalzahlung: einmal.einmalzahlung, leistungen } };
+}
+
+function leseEinmalzahlung(w: BezuegeWerte): Gelesen<{ einmalzahlung: Bezuege["einmalzahlung"] }> {
+  if (!w.einmalArt) return { ok: true, einmalzahlung: null };
   const betrag = parseEuro(w.einmalBetrag);
   if (!betrag || betrag < 0) return { ok: false, meldung: amountError("den Betrag der Einmalzahlung") };
   const jahresarbeitslohn = w.jahresarbeitslohn.trim() ? parseEuro(w.jahresarbeitslohn) : null;
@@ -34,7 +73,7 @@ export function leseBezuege(w: BezuegeWerte): { ok: true; bezuege: Bezuege } | {
     return { ok: false, meldung: amountError("den voraussichtlichen Jahresarbeitslohn", undefined, { optional: true }) };
   }
   const bezeichnung = w.einmalBezeichnung.trim() || EINMALZAHLUNGEN[w.einmalArt];
-  return { ok: true, bezuege: { einmalzahlung: { art: w.einmalArt, bezeichnung, betrag, jahresarbeitslohn } } };
+  return { ok: true, einmalzahlung: { art: w.einmalArt, bezeichnung, betrag, jahresarbeitslohn } };
 }
 
 export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial<BezuegeWerte>) => void }) {
@@ -78,6 +117,12 @@ export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial
           </Field>
         </>
       )}
+      <Field label="Internetzuschuss im Monat (optional)" hint={`Pauschal versteuert, höchstens ${formatEuro(INTERNET_HOECHSTENS)}`}>
+        {(control) => <input {...control} inputMode="decimal" value={w.internet} onChange={(e) => set({ internet: e.target.value })} />}
+      </Field>
+      <Field label="Erholungsbeihilfe (optional)" hint={`Pauschal versteuert, höchstens ${formatEuro(ERHOLUNG_HOECHSTENS)} im Kalenderjahr`}>
+        {(control) => <input {...control} inputMode="decimal" value={w.erholung} onChange={(e) => set({ erholung: e.target.value })} />}
+      </Field>
     </div>
   );
 }

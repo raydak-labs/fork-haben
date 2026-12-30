@@ -1,4 +1,4 @@
-import { formatEuro, sonstigeBezuege, type Bestandteil, type LegalInfo, type SvBeitraege } from "@haben/core";
+import { formatEuro, pauschaleSteuer, sonstigeBezuege, type Bestandteil, type LegalInfo, type SvBeitraege } from "@haben/core";
 import { formatDate, formatIban } from "./format.ts";
 import { legalLine, renderBlattPdf } from "./pdf.ts";
 import type { Letterhead } from "./types.ts";
@@ -158,6 +158,7 @@ function abzuege(d: LohnabrechnungDocument) {
 /** Zur Information: was der Arbeitgeber zusätzlich trägt; kein Teil der Auszahlung */
 function arbeitgeberZeilen(d: LohnabrechnungDocument) {
   const sv = d.betraege.sv;
+  const pauschal = pauschaleSteuer(d.bestandteile);
   const zeilen = [
     row("Krankenversicherung", formatEuro(sv.kv.ag + sv.kvZusatz.ag)),
     row("Pflegeversicherung", formatEuro(sv.pv.ag)),
@@ -167,6 +168,8 @@ function arbeitgeberZeilen(d: LohnabrechnungDocument) {
     row("Umlage U2", formatEuro(sv.umlagen.u2)),
     row("Insolvenzgeldumlage", formatEuro(sv.umlagen.insolvenzgeld)),
     row("Pauschsteuer (§ 40a Abs. 2 EStG)", formatEuro(sv.pauschsteuer)),
+    row("Pauschale Lohnsteuer (§ 40 Abs. 2 EStG)", formatEuro(pauschal.lohnsteuer)),
+    row("Solidaritätszuschlag darauf", formatEuro(pauschal.soli)),
   ];
   return zeilen.filter((z) => z.value !== formatEuro(0));
 }
@@ -213,12 +216,13 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
       row("Steuerpflichtiger Arbeitslohn, sonstige Bezüge", formatEuro(sonstige)),
       row("Sozialversicherungsbrutto, laufend", formatEuro(b.svBrutto)),
       row("Sozialversicherungsbrutto, einmalig", formatEuro(0)),
-      ...(b.pauschalBrutto > 0 ? [row("Pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG)", formatEuro(b.pauschalBrutto))] : []),
+      ...(b.pauschalBrutto > 0 ? [row(`Pauschal besteuerte Bezüge (${d.sv ? "§ 40a" : "§ 40"} Abs. 2 EStG)`, formatEuro(b.pauschalBrutto))] : []),
       row("Gesamtbrutto", formatEuro(b.brutto)),
     ],
     abzuege: abzuege(d),
     abzuegeEinmalig: einmal ? steuerAbzuege(einmal) : [],
     netto: row("Nettoentgelt", formatEuro(b.netto)),
+    leistungen: d.bestandteile.filter((x) => x.leistung).map((x) => row(x.bezeichnung, formatEuro(x.betrag))),
     zuschuss: b.zuschuss > 0 ? row("Zuschuss zur privaten Kranken- und Pflegeversicherung", formatEuro(b.zuschuss)) : null,
     sachbezug: b.sachbezug > 0 ? row("Sachbezug Dienstwagen (im Gesamtbrutto enthalten, nicht ausgezahlt)", minus(b.sachbezug)) : null,
     auszahlung: row("Auszahlungsbetrag", formatEuro(b.auszahlung)),

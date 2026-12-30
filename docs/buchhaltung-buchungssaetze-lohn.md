@@ -17,10 +17,12 @@ Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art
 | --- | --- | --- | --- |
 | 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto ohne Tantieme | |
 | 4126 Tantiemen Gesellschafter-Geschäftsführer | 6026 | Tantieme | |
+| 4147 Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer | 6067 | [Leistungen neben dem Gehalt](lohn-abrechnung.md#leistungen-neben-dem-gehalt) | |
+| 4196 Pauschale Steuer für Gesellschafter-Geschäftsführer | 6037 | pauschale Lohnsteuer und Soli darauf | |
 | 4130 Gesetzliche soziale Aufwendungen bzw. im Minijob 4144 Soziale Abgaben für Minijobber | 6110 bzw. 6171 | Anteile des Arbeitgebers, Umlagen U1, U2, Insolvenzgeld | |
 | 4194 Pauschale Steuer für Minijobber | 6036 | Pauschsteuer 2 % | |
 | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 | | Auszahlung |
-| 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | | Lohnsteuer, Soli, Kirchensteuer |
+| 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | | Lohnsteuer, Soli, Kirchensteuer, auch die pauschale |
 | 1742 Verbindlichkeiten im Rahmen der sozialen Sicherheit | 3740 | | Anteile beider Seiten, Umlagen, im Minijob die Pauschsteuer |
 
 ## Beispiel

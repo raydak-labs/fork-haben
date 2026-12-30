@@ -1,4 +1,4 @@
-import type { Beschaeftigungsart, Bestandteil } from "./lohnabrechnung/index.ts";
+import { ausgezahlteLeistungen, type Beschaeftigungsart, type Bestandteil, pauschaleSteuer } from "./lohnabrechnung/index.ts";
 import { type Cents, roundHalfAwayFromZero } from "./money.ts";
 import { ACCOUNTS } from "./kontenplan.ts";
 import type { Kontenrahmen, PostingLine } from "./posting.ts";
@@ -52,12 +52,14 @@ export const LOHN_KONTEN = {
 
 /**
  * Aufwandskonten einzelner Lohnbestandteile, DATEV-Kontenrahmen 2026: SKR03 4126 / SKR04 6026 „Tantiemen
- * Gesellschafter-Geschäftsführer“. Anders als LOHN_KONTEN kein Nebenbuch: Die Rückstellung für eine Tantieme bildet und
- * verbraucht eine manuelle Buchung auf demselben Konto.
+ * Gesellschafter-Geschäftsführer“, 4147 / 6067 „Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer“ für Leistungen
+ * neben dem Gehalt und 4196 / 6037 „Pauschale Steuer für Gesellschafter-Geschäftsführer“ für ihre Steuer. Anders als
+ * LOHN_KONTEN kein Nebenbuch: Die Rückstellung für eine Tantieme bildet und verbraucht eine manuelle Buchung auf demselben
+ * Konto, und Zuwendungen können auch aus einem Beleg kommen, etwa einem Geschenk.
  */
 export const LOHN_BESTANDTEIL_KONTEN = {
-  SKR03: { tantieme: "4126" },
-  SKR04: { tantieme: "6026" },
+  SKR03: { tantieme: "4126", leistung: "4147", pauschaleSteuer: "4196" },
+  SKR04: { tantieme: "6026", leistung: "6067", pauschaleSteuer: "6037" },
 } as const satisfies Record<Kontenrahmen, Record<string, string>>;
 
 export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
@@ -67,7 +69,9 @@ export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
     "4126": "Tantiemen Gesellschafter-Geschäftsführer",
     "4130": "Gesetzliche soziale Aufwendungen",
     "4144": "Soziale Abgaben für Minijobber",
+    "4147": "Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer",
     "4194": "Pauschale Steuer für Minijobber",
+    "4196": "Pauschale Steuer für Gesellschafter-Geschäftsführer",
     "4195": "Löhne für Minijobs",
     "1740": "Verbindlichkeiten aus Lohn und Gehalt",
     "1741": "Verbindlichkeiten aus Lohn- und Kirchensteuer",
@@ -77,6 +81,8 @@ export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
     "6020": "Gehälter",
     "6024": "Geschäftsführergehälter der GmbH-Gesellschafter",
     "6026": "Tantiemen Gesellschafter-Geschäftsführer",
+    "6037": "Pauschale Steuer für Gesellschafter-Geschäftsführer",
+    "6067": "Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer",
     "6110": "Gesetzliche soziale Aufwendungen",
     "6171": "Soziale Abgaben für Minijobber",
     "6036": "Pauschale Steuer für Minijobber",
@@ -102,7 +108,7 @@ export interface LohnBuchungsAbrechnung {
   pauschsteuer: Cents;
   netto: Cents;
   auszahlung: Cents;
-  /** Einmalzahlungen haben eigene Aufwandskonten */
+  /** Einmalzahlungen und Leistungen haben eigene Aufwandskonten; die pauschale Steuer steht nur hier */
   bestandteile: readonly Bestandteil[];
 }
 
@@ -178,9 +184,10 @@ function nichtBuchbar(a: LohnBuchungsAbrechnung, rechtsform: Rechtsform, sb: Loh
     return "Einen Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG; im Einzelunternehmen ist der Lohn des Inhabers eine Entnahme.";
   }
   // Ein Zuschuss zur privaten Kranken- und Pflegeversicherung gehört auf ein eigenes Konto; rechnen kann Haben ihn noch nicht
-  if (sb.sachbezugKfz === 0 && a.auszahlung > a.netto)
+  const nachNetto = a.netto + ausgezahlteLeistungen(a.bestandteile);
+  if (sb.sachbezugKfz === 0 && a.auszahlung > nachNetto)
     return "Eine Auszahlung über das Netto hinaus (Zuschuss zur Krankenversicherung) ist in der Buchung nicht unterstützt.";
-  if (a.auszahlung !== a.netto - sb.sachbezugKfz) return "Die Auszahlung muss das Netto abzüglich des Sachbezugs Dienstwagen sein.";
+  if (a.auszahlung !== nachNetto - sb.sachbezugKfz) return "Die Auszahlung muss das Netto abzüglich des Sachbezugs Dienstwagen sein.";
   return null;
 }
 
@@ -216,15 +223,19 @@ export function lohnBuchung(
   const s = LOHN_SACHBEZUG_KONTEN[kontenrahmen];
   const minijob = a.art === "minijob";
   const aufwand = a.art === "ggf" ? k.ggf : minijob ? k.minijob : k.gehaelter;
+  const pauschal = pauschaleSteuer(a.bestandteile);
+  const zusatz = LOHN_BESTANDTEIL_KONTEN[kontenrahmen];
   const lines = [
     soll(aufwand, a.brutto - tantiemen(a) - sb.sachbezugKfz - sb.fahrtkostenzuschuss),
-    soll(LOHN_BESTANDTEIL_KONTEN[kontenrahmen].tantieme, tantiemen(a)),
+    soll(zusatz.tantieme, tantiemen(a)),
+    soll(zusatz.leistung, ausgezahlteLeistungen(a.bestandteile)),
+    soll(zusatz.pauschaleSteuer, pauschal.lohnsteuer + pauschal.soli),
     soll(a.art === "ggf" ? s.sachzuwendungenGgf : s.sachzuwendungen, sb.sachbezugKfz),
     soll(s.fahrtkosten, sb.fahrtkostenzuschuss),
     soll(minijob ? k.minijobSozial : k.sozial, a.svArbeitgeber - a.pauschsteuer),
     soll(k.minijobPauschsteuer, a.pauschsteuer),
     haben(k.verbLohn, a.auszahlung),
-    haben(k.verbLohnsteuer, a.lohnsteuer + a.soli + a.kirchensteuer),
+    haben(k.verbLohnsteuer, a.lohnsteuer + a.soli + a.kirchensteuer + pauschal.lohnsteuer + pauschal.soli),
     haben(k.verbSv, a.svArbeitnehmer + a.svArbeitgeber),
     ...(sb.sachbezugKfz > 0 ? sachbezugErloes(sb, kontenrahmen) : []),
   ];

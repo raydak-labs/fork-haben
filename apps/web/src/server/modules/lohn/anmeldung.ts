@@ -6,6 +6,7 @@ import {
   lstaKey,
   lstaLabel,
   lstaZeitraumAm,
+  pauschaleSteuer,
   toElsterSteuernummer,
   type LstaAbrechnung,
   type LstaKennzahlen,
@@ -13,7 +14,16 @@ import {
   type LstaZeitraum,
   kalenderjahr,
 } from "@haben/core";
-import { buildLStAXml, LSTA_JAHRE, LSTA_JAHRE_TEXT, lstaAusfuellliste, type ElsterClient, type ElsterResult } from "@haben/elster";
+import {
+  buildLStAXml,
+  LSTA_JAHRE,
+  LSTA_JAHRE_TEXT,
+  LSTA_NUR_MEIN_ELSTER,
+  lstaAusfuellliste,
+  nurMeinElster,
+  type ElsterClient,
+  type ElsterResult,
+} from "@haben/elster";
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -56,6 +66,7 @@ async function abrechnungenImBereich(start: string, end: string, q: Db | Tx) {
       soli: p.soli,
       kirchensteuer: p.kirchensteuer,
       pauschsteuer: p.pauschsteuer,
+      bestandteile: p.bestandteile,
     })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
@@ -71,6 +82,7 @@ const alsLsta = (a: Awaited<ReturnType<typeof abrechnungenImBereich>>[number]): 
   soli: a.soli,
   kirchensteuer: a.kirchensteuer,
   konfession: a.mitarbeiter.lohn.konfession,
+  pauschal: pauschaleSteuer(a.bestandteile),
 });
 
 const jahrUnterstuetzt = (jahr: number) => (LSTA_JAHRE as readonly number[]).includes(jahr);
@@ -169,8 +181,11 @@ export async function lstaOverview(zeitraum: LstaZeitraum, today: string, q: Db 
       soli: a.soli,
       kirchensteuer: a.kirchensteuer,
       pauschsteuer: a.pauschsteuer,
+      pauschal: pauschaleSteuer(a.bestandteile),
     })),
     kennzahlen,
+    /** Haben kann diese Anmeldung nicht über ERiC prüfen und senden */
+    nurMeinElster: kennzahlen !== null && nurMeinElster(kennzahlen),
     sent,
     gemeldet,
     /** Seit der letzten Echtübermittlung geändert: Berichtigung nötig */
@@ -248,6 +263,7 @@ async function xmlAngaben(zeitraum: LstaZeitraum, kind: ElsterVorgang | "liste",
   if (fehler.length > 0) throw new LohnError(fehler.map((i) => i.text).join(" "));
   if (!overview.naechste) throw new LohnError("Die Anmeldung ist übermittelt und stimmt mit den Abrechnungen überein; es gibt nichts zu berichtigen.");
   if (kind === "send" && !overview.abgelaufen) throw new LohnError(`Echt senden geht erst nach Ablauf des Zeitraums ${overview.label}.`);
+  if (kind !== "liste" && overview.nurMeinElster) throw new LohnError(LSTA_NUR_MEIN_ELSTER);
   if (kind !== "liste" && !ericKennt(`LStA_${zeitraum.year}`)) {
     throw new LohnError(
       `Das geladene ERiC kennt die Lohnsteuer-Anmeldung ${zeitraum.year} noch nicht; unter Einstellungen › ELSTER eine neuere Version laden.`,

@@ -39,6 +39,22 @@ Der Entwurf nennt den Betrag und die vergangenen Monate, zu denen eine Abrechnun
 
 Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 Satz 3 EStG), also eine Tantieme für 2025 mit Zahlung 2026 in das Jahr 2026. Der Zahltag muss deshalb im Jahr der Abrechnung liegen.
 
+### Leistungen neben dem Gehalt
+
+Für einen Gesellschafter-Geschäftsführer ohne Kirchensteuerpflicht trägst du im Entwurf Leistungen ein, deren Lohnsteuer die Firma mit 25 % pauschal übernimmt (§ 40 Abs. 2 EStG). Dazu kommen 5,5 % Solidaritätszuschlag auf die pauschale Lohnsteuer.
+
+| Leistung | Höchstens | Was du brauchst |
+| --- | --- | --- |
+| Internetzuschuss (Satz 1 Nr. 5) | 50 € im Monat | eine schriftliche Erklärung, dass dir im Durchschnitt Kosten in dieser Höhe entstehen; sie gehört zum Lohnkonto (R 40.2 Abs. 5 LStR) |
+| Erholungsbeihilfe (Satz 1 Nr. 3) | 156 € im Kalenderjahr | die Zahlung muss für die Erholung verwendet werden; halte das schriftlich fest |
+
+- Die Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
+- Der Internetzuschuss muss zusätzlich zum ohnehin geschuldeten Arbeitslohn kommen, eine Umwandlung von Gehalt geht nicht.
+- Den Internetzuschuss übernimmt der nächste Entwurf, die Erholungsbeihilfe nicht.
+- Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41. Eine Anmeldung damit gibst du in Mein ELSTER ab.
+
+Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss über 50 € und die pauschale Kirchensteuer sind nicht unterstützt.
+
 ## Prüfen und festschreiben
 
 Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; mit [Dienstwagen](lohn-dienstwagen.md) steht der Sachbezug zwischen Netto und Auszahlung als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
@@ -63,7 +79,7 @@ Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornie
 
 - hält das Storno mit Tag und Grund in einer eigenen, versiegelten Zeile fest und lässt die Abrechnung selbst unverändert,
 - bucht gegen,
-- legt einen neuen Entwurf für denselben Monat an, wenn sich der Lohn mit den aktuellen Stammdaten berechnen lässt. Er beginnt mit dem Monatsgehalt und behält die Einmalzahlung. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
+- legt einen neuen Entwurf für denselben Monat an, wenn sich der Lohn mit den aktuellen Stammdaten berechnen lässt. Er beginnt mit dem Monatsgehalt und behält Einmalzahlung und Leistungen. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
 
 ## Entgeltabrechnung
 
@@ -87,7 +103,7 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung;
+- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer (bei Leistungen einschließlich Soli) und die Beiträge zur Sozialversicherung;
 - den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
