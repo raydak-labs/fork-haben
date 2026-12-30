@@ -20,7 +20,7 @@ import {
 } from "@haben/core";
 import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { Employee } from "./employees.ts";
 
 /*
@@ -209,9 +209,9 @@ function einmalzahlungEingabe(
 }
 
 /** Leistungen, die ein neuer Entwurf aus der letzten Abrechnung davor übernimmt */
-export async function uebernommeneLeistungen(tx: Tx, employeeId: string, year: number, month: number): Promise<LeistungEingabe[]> {
+export async function uebernommeneLeistungen(q: Db | Tx, employeeId: string, year: number, month: number): Promise<LeistungEingabe[]> {
   const p = schema.payslips;
-  const [vorher] = await tx
+  const [vorher] = await q
     .select({ bestandteile: p.bestandteile })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
