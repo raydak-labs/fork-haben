@@ -8,7 +8,9 @@ import type { Bestandteil, Einmalzahlung, LohnabrechnungEingabe, LohnabrechnungE
  * für den Rest des Jahres erwartete und frühere sonstige Bezüge; künftige sonstige Bezüge zählen nicht (R 39b.6 LStR).
  *
  * Sie gehört in das Jahr, in dem sie zufließt (§ 38a Abs. 1 Satz 3 EStG), der laufende Lohn in das Jahr, in dem der Monat
- * endet (Satz 2). Fallen beide auseinander, gehörte eine Abrechnung in zwei Lohnkonten: nicht unterstützt.
+ * endet (Satz 2). Fallen beide auseinander, gehörte eine Abrechnung in zwei Lohnkonten: nicht unterstützt. Einem
+ * beherrschenden Gesellschafter fließt sie schon mit der Fälligkeit zu (BFH vom 5.6.2024, VI R 20/22); `zahltag` ist dann
+ * der Tag der Fälligkeit.
  */
 
 type Fehler = Extract<LohnabrechnungErgebnis, { ok: false }>;
@@ -74,7 +76,7 @@ function pruefe(e: LohnabrechnungEingabe, z: Einmalzahlung): Fehler | null {
   if (Number(e.zahltag.slice(0, 4)) !== e.jahr) {
     return fehler(
       "nicht-unterstuetzt",
-      `Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 Satz 3 EStG). Rechne sie in einem Monat ab, dessen Zahltag im selben Jahr liegt; ${e.jahr} mit Zahltag ${e.zahltag.slice(0, 4)} ist nicht unterstützt.`,
+      `Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 Satz 3 EStG). Rechne sie in einem Monat ab, dessen Zahltag im selben Jahr liegt; ${e.jahr} mit Zahltag ${e.zahltag.slice(0, 4)} ist nicht unterstützt. Bei einem beherrschenden Gesellschafter zählt der Tag der Fälligkeit als Zahltag.`,
     );
   }
   return null;

@@ -33,6 +33,7 @@ export {
   ausgezahlteLeistungen,
   ERHOLUNG_HOECHSTENS,
   ESSEN_MAHLZEITEN,
+  essenszuschussHoechstens,
   GUTSCHEIN_HOECHSTENS,
   INTERNET_HOECHSTENS,
   istAusgezahlteLeistung,
@@ -86,7 +87,7 @@ function pruefeNachAustritt(e: LohnabrechnungEingabe): Fehler | null {
   if (!e.zahltag?.startsWith(`${e.jahr}-${zwei(e.monat)}-`)) {
     return fehler(
       "nicht-unterstuetzt",
-      "Eine Einmalzahlung nach dem Austritt gehört in den Monat, in dem sie gezahlt wird. Zahltag und Monat passen nicht zusammen.",
+      "Eine Einmalzahlung nach dem Austritt gehört in den Monat, in dem sie gezahlt oder bei einem beherrschenden Gesellschafter fällig wird. Zahltag und Monat passen nicht zusammen.",
     );
   }
   if (e.einmalzahlung.geschaetzt) {
