@@ -6,7 +6,6 @@ import {
   type LohnabrechnungEingabe,
   type LohnabrechnungErgebnis,
   monatsgrenzen,
-  monatsname,
   inCents,
 } from "@haben/core";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
@@ -27,7 +26,7 @@ import {
   uebernommeneLeistungen,
   type Zusatz,
 } from "./bezuege.ts";
-import { bucheAbrechnung, bucheStorno, gebuchteAbrechnungen } from "./buchung.ts";
+import { bucheAbrechnung, bucheStorno } from "./buchung.ts";
 import { type Employee, fehlendeAngaben, hinweiseZuStammdaten, LohnError, payslipMitarbeiter } from "./employees.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -125,7 +124,7 @@ function werte(r: Extract<ReturnType<typeof berechne>, { ok: true }>) {
 }
 
 /** Mitarbeiter, die im Monat beschäftigt sind */
-async function beschaeftigteImMonat(year: number, month: number, q: Db | Tx, forUpdate = false): Promise<Employee[]> {
+export async function beschaeftigteImMonat(year: number, month: number, q: Db | Tx, forUpdate = false): Promise<Employee[]> {
   const { erster, letzter } = monatsgrenzen(year, month);
   const query = q
     .select()
@@ -135,7 +134,7 @@ async function beschaeftigteImMonat(year: number, month: number, q: Db | Tx, for
   return forUpdate ? query.for("update") : query;
 }
 
-async function payslipsImMonat(year: number, month: number, q: Db | Tx) {
+export async function payslipsImMonat(year: number, month: number, q: Db | Tx) {
   const rows = await q
     .select({ p: schema.payslips, storno: schema.payslipCancellations })
     .from(schema.payslips)
@@ -148,65 +147,15 @@ async function payslipsImMonat(year: number, month: number, q: Db | Tx) {
 export type PayslipMitStorno = Awaited<ReturnType<typeof payslipsImMonat>>[number];
 
 /** Die nicht stornierte Abrechnung des Mitarbeiters im Monat und die zuletzt stornierte ohne neue Abrechnung */
-function stand(payslips: PayslipMitStorno[]) {
+export function stand(payslips: PayslipMitStorno[]) {
   const aktiv = payslips.find((p) => !p.storno && (p.stufe !== "C" || p.lockedAt)) ?? null;
   const ersetzt = new Set(payslips.map((p) => p.replacesId).filter(Boolean));
   const offenStorniert = payslips.filter((p) => p.storno && !ersetzt.has(p.id)).at(-1) ?? null;
   return { aktiv, offenStorniert };
 }
 
-/**
- * Übersicht eines Monats: je beschäftigtem Mitarbeiter (und jedem mit Abrechnung im Monat) die Abrechnungen, und wo
- * keine aktive besteht, was die Rechnung jetzt ergäbe oder warum sie nicht geht
- */
-export async function monatsuebersicht(year: number, month: number) {
-  const [company, employees, payslips, [run]] = await Promise.all([
-    loadCompany(),
-    beschaeftigteImMonat(year, month, db),
-    payslipsImMonat(year, month, db),
-    db
-      .select()
-      .from(schema.payrollRuns)
-      .where(and(eq(schema.payrollRuns.year, year), eq(schema.payrollRuns.month, month))),
-  ]);
-  // Auch wer nicht mehr beschäftigt ist, aber im Monat eine Abrechnung hat
-  const ids = new Set([...employees.map((e) => e.id), ...payslips.map((p) => p.employeeId)]);
-  const alle =
-    ids.size > employees.length
-      ? await db
-          .select()
-          .from(schema.employees)
-          .where(inArray(schema.employees.id, [...ids]))
-      : employees;
-  const gebucht = await gebuchteAbrechnungen(payslips.map((p) => p.id));
-  const zeilen = alle
-    .sort((a, b) => a.personalnummer - b.personalnummer)
-    .map((e) => {
-      const eigene = payslips.filter((p) => p.employeeId === e.id);
-      const { aktiv } = stand(eigene);
-      const vorschau = aktiv || e.art === "beschaeftigt" ? null : company.bundesland ? berechne(e, year, month, company.bundesland) : null;
-      return {
-        employee: { id: e.id, personalnummer: e.personalnummer, name: `${e.vorname} ${e.nachname}`, art: e.art },
-        hatAktiveAbrechnung: Boolean(aktiv),
-        payslips: eigene.map((p) => ({
-          ...p,
-          pdf: undefined,
-          fehlend: p.stufe === "C" ? [] : fehlendeAngaben(p.mitarbeiter),
-          veraltet: p.stufe !== "C" && !p.lockedAt && veraltet(p, e),
-          gebucht: gebucht.has(p.id),
-        })),
-        vorschau:
-          vorschau &&
-          (vorschau.ok
-            ? { ok: true as const, netto: vorschau.netto, brutto: vorschau.brutto, auszahlung: vorschau.auszahlung }
-            : { ok: false as const, grund: vorschau.grund, meldung: vorschau.meldung }),
-      };
-    });
-  return { year, month, name: monatsname(year, month), zahltag: run?.zahltag ?? null, bundesland: company.bundesland, zeilen };
-}
-
 /** Stammdaten seit dem Entwurf geändert: der Entwurf ist neu zu rechnen, bevor er festgeschrieben wird */
-function veraltet(p: Payslip, e: Employee): boolean {
+export function veraltet(p: Payslip, e: Employee): boolean {
   // jsonb ordnet die Schlüssel neu; verglichen wird der Inhalt
   return !isDeepStrictEqual(p.mitarbeiter, payslipMitarbeiter(e));
 }
