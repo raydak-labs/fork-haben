@@ -4,6 +4,7 @@ import { authMiddleware } from "../middleware.ts";
 import {
   abrechnen,
   abrechnenSchema,
+  einmalzahlungNachAustritt,
   employeeSchema,
   entwurfLoeschen,
   entwurfNeuBerechnen,
@@ -14,6 +15,7 @@ import {
   listEmployees,
   lohnVermerkeSchema,
   monatsuebersicht,
+  nachAustrittSchema,
   nachbuchen,
   saveEmployee,
   saveLohnVermerke,
@@ -72,6 +74,14 @@ export const abrechnenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(abrechnenSchema)
   .handler(({ data, context }) => abrechnen(context.user.id, data));
+
+export const einmalzahlungNachAustrittFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(nachAustrittSchema)
+  .handler(async ({ data, context }) => {
+    await einmalzahlungNachAustritt(context.user.id, data);
+    return { ok: true };
+  });
 
 export const entwurfNeuBerechnenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

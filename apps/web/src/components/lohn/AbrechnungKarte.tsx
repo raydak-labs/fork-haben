@@ -4,6 +4,7 @@ import {
   formatDecimal,
   formatEuro,
   istAusgezahlteLeistung,
+  istNachAustritt,
   laufendesEntgelt,
   parseEuro,
   pauschaleSteuer,
@@ -16,7 +17,7 @@ import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { entwurfLoeschenFn, entwurfNeuBerechnenFn, festschreibenFn, nachbuchenFn, stornierenFn, type getLohn } from "../../server/functions/lohn.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
-import { BezuegeFelder, bezuegeWerte, leseBezuege } from "./BezuegeFelder.tsx";
+import { bezuegeWerte, EinmalzahlungFelder, LeistungFelder, leseBezuege } from "./BezuegeFelder.tsx";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { Status, type StatusLook } from "../Status.tsx";
@@ -103,8 +104,10 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
   const { busy, setNotice, run } = aktion;
   const laufend = laufendesEntgelt(p.bestandteile);
   const monatsgehalt = p.mitarbeiter.lohn.monatsgehalt;
-  const [entgelt, setEntgelt] = useState(laufend === monatsgehalt ? "" : formatDecimal(laufend));
+  const nachAustritt = istNachAustritt(p.mitarbeiter.lohn.austritt, p.year, p.month);
+  const [entgelt, setEntgelt] = useState(laufend === monatsgehalt || nachAustritt ? "" : formatDecimal(laufend));
   const [bezuege, setBezuege] = useState(() => bezuegeWerte(p.bestandteile));
+  const setzeBezuege = (mehr: Partial<typeof bezuege>) => setBezuege((w) => ({ ...w, ...mehr }));
   const [bestaetigen, setBestaetigen] = useState(false);
   const [loeschenFragen, setLoeschenFragen] = useState(false);
   const sperre = p.fehlend.length > 0 || p.veraltet;
@@ -134,17 +137,24 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
           }, "Entwurf neu berechnet.");
         })}
       >
-        <div className="form-row cols-2">
-          <Field
-            label="Entgelt dieses Monats"
-            hint={`Leer lassen für das Monatsgehalt${sachbezug > 0 ? ". Den Sachbezug Dienstwagen rechnet Haben hinzu." : ""}`}
-          >
-            {(control) => (
-              <input {...control} inputMode="decimal" value={entgelt} onChange={(e) => setEntgelt(e.target.value)} placeholder={formatEuro(monatsgehalt)} />
-            )}
-          </Field>
-        </div>
-        {p.mitarbeiter.lohn.art === "ggf" && <BezuegeFelder w={bezuege} set={(mehr) => setBezuege((w) => ({ ...w, ...mehr }))} />}
+        {!nachAustritt && (
+          <div className="form-row cols-2">
+            <Field
+              label="Entgelt dieses Monats"
+              hint={`Leer lassen für das Monatsgehalt${sachbezug > 0 ? ". Den Sachbezug Dienstwagen rechnet Haben hinzu." : ""}`}
+            >
+              {(control) => (
+                <input {...control} inputMode="decimal" value={entgelt} onChange={(e) => setEntgelt(e.target.value)} placeholder={formatEuro(monatsgehalt)} />
+              )}
+            </Field>
+          </div>
+        )}
+        {p.mitarbeiter.lohn.art === "ggf" && (
+          <div className="form-row cols-2">
+            <EinmalzahlungFelder w={bezuege} set={setzeBezuege} nachAustritt={nachAustritt} />
+            {!nachAustritt && <LeistungFelder w={bezuege} set={setzeBezuege} />}
+          </div>
+        )}
         <div className="actions">
           <button type="submit" className="btn btn-sm" disabled={busy}>
             Neu berechnen
@@ -188,7 +198,9 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
         }
         onClose={() => setLoeschenFragen(false)}
       >
-        <p>Der Entwurf verschwindet; es ist noch nichts gebucht. Einen neuen legt „Monat abrechnen“ an.</p>
+        <p>
+          Der Entwurf verschwindet; es ist noch nichts gebucht. Einen neuen legt {nachAustritt ? "„Einmalzahlung nach dem Austritt“" : "„Monat abrechnen“"} an.
+        </p>
       </ConfirmDialog>
     </div>
   );

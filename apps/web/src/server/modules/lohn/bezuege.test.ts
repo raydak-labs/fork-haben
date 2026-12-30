@@ -179,6 +179,35 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     expect((await offen(id, 8)).hinweise.join(" ")).toMatch(/54\.000,00.*Teilmonat .*November 2026/);
   });
 
+  it("Tantieme nach dem Austritt: Entwurf ohne Gehalt, Buchung, Anmeldung, Storno; „Monat abrechnen“ legt nichts an", async () => {
+    const erika = await lohn.saveEmployee(actor, null, GGF);
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "Max", steuerklasse: 6, konfession: null, austritt: "2025-09-30" });
+    await entwurf(erika, 5);
+    expect((await lohn.monatsuebersicht(2026, 5)).ausgeschieden).toEqual([{ id, name: "Max Muster" }]);
+
+    const zahlung = { employeeId: id, year: 2026, month: 5, zahltag: "2026-05-12" };
+    await expect(lohn.einmalzahlungNachAustritt(actor, { ...zahlung, einmalzahlung: tantieme })).rejects.toThrow(/Angaben der Person/);
+    const eintrag = { ...zahlung, einmalzahlung: { ...tantieme, jahresarbeitslohn: 0 } };
+    await expect(lohn.einmalzahlungNachAustritt(actor, { ...eintrag, employeeId: erika })).rejects.toThrow(/beschäftigt/);
+    await lohn.einmalzahlungNachAustritt(actor, eintrag);
+    await expect(lohn.einmalzahlungNachAustritt(actor, eintrag)).rejects.toThrow(/schon eine Abrechnung/);
+    const monat = await lohn.monatsuebersicht(2026, 5);
+    expect(monat).toMatchObject({ ausgeschieden: [], zahltag: "2026-05-28" });
+
+    const p = await offen(id, 5);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, einmalzahlung: eintrag.einmalzahlung });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect(await buchung(p.id)).toEqual([
+      ["3720", 0, 16_453_00],
+      ["3730", 0, 3547_00],
+      ["6026", 20_000_00, 0],
+    ]);
+    expect((await lohn.lstaOverview({ year: 2026, zeitraum: 5 }, heute)).kennzahlen).toMatchObject({ kz42: { lfdJahr: 3547_00 }, kz86: 1 });
+    expect((await lohn.lohnkontoDesJahres(id, 2026))!.konto.zeilen).toMatchObject([{ brutto: 20_000_00, sonstigeBezuege: 20_000_00 }]);
+    expect((await lohn.stornieren(actor, { id: p.id }, heute)).meldung).toBeNull();
+    expect((await offen(id, 5)).brutto).toBe(20_000_00);
+  });
+
   it("Gutschein: steht nur im Lohnkonto, wird nicht gebucht und in den nächsten Monat übernommen", async () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
     const p = await entwurf(id, 8);

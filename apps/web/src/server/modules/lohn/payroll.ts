@@ -1,11 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import {
   type Bundesland,
+  istNachAustritt,
   laufendesEntgelt,
   lohnabrechnung,
   type LohnabrechnungEingabe,
   type LohnabrechnungErgebnis,
   monatsgrenzen,
+  monatsname,
   inCents,
 } from "@haben/core";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
@@ -50,6 +52,7 @@ export const entwurfSchema = z.object({
   einmalzahlung: einmalzahlungSchema.nullable().default(null),
   leistungen: z.array(leistungSchema).max(10).default([]),
 });
+export const nachAustrittSchema = abrechnenSchema.extend({ employeeId: z.uuid(), einmalzahlung: einmalzahlungSchema });
 export const festschreibenSchema = z.object({ id: z.uuid() });
 export const stornoSchema = z.object({ id: z.uuid(), grund: z.string().trim().max(500).default("") });
 
@@ -96,6 +99,8 @@ async function berechneMitBezuegen(tx: Tx, e: Employee, m: Lohnmonat, land: Bund
   const r = berechne(e, m.year, m.month, land, { ...eingabe, entgelt });
   return r.ok ? { ...r, hinweise: [...r.hinweise, ...hinweise] } : r;
 }
+
+const gehaltImMonat = (e: Employee, year: number, month: number) => (istNachAustritt(e.austritt, year, month) ? 0 : e.monatsgehalt);
 
 /** Spalten einer Abrechnung aus dem Ergebnis der Rechnung */
 function werte(r: Extract<ReturnType<typeof berechne>, { ok: true }>) {
@@ -237,6 +242,31 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
   });
 }
 
+/**
+ * Entwurf nur mit einer Einmalzahlung für einen Gesellschafter-Geschäftsführer, dessen Beschäftigung vor dem Monat geendet
+ * hat; „Monat abrechnen“ erfasst ihn nicht. Der Zahltag gilt nur für diese Abrechnung, nicht für den Lohnlauf der anderen.
+ */
+export async function einmalzahlungNachAustritt(actor: string, input: z.input<typeof nachAustrittSchema>): Promise<void> {
+  const { employeeId, year, month, zahltag, einmalzahlung } = nachAustrittSchema.parse(input);
+  await withActor(actor, async (tx) => {
+    const [e] = await tx.select().from(schema.employees).where(eq(schema.employees.id, employeeId)).for("update");
+    if (!e) throw new LohnError("Den Mitarbeiter gibt es nicht.");
+    if (!istNachAustritt(e.austritt, year, month)) {
+      throw new LohnError(`${e.vorname} ${e.nachname} ist im ${monatsname(year, month)} beschäftigt. Trag die Einmalzahlung im Entwurf des Monats ein.`);
+    }
+    const { aktiv, offenStorniert } = stand((await payslipsImMonat(year, month, tx)).filter((p) => p.employeeId === e.id));
+    if (aktiv) throw new LohnError("Für den Monat gibt es schon eine Abrechnung.");
+    const r = await berechneMitBezuegen(tx, e, { id: null, year, month, zahltag }, await bundesland(tx), 0, { einmalzahlung, leistungen: [] });
+    if (!r.ok) throw new LohnError(r.meldung);
+    const [run] = await tx
+      .select({ id: schema.payrollRuns.id })
+      .from(schema.payrollRuns)
+      .where(and(eq(schema.payrollRuns.year, year), eq(schema.payrollRuns.month, month)));
+    const runId = run?.id ?? (await lohnlauf(tx, year, month, zahltag));
+    await tx.insert(schema.payslips).values({ runId, employeeId: e.id, year, month, zahltag, replacesId: offenStorniert?.id ?? null, ...werte(r) });
+  });
+}
+
 /** Entwurf sperren; ein festgeschriebener ist nicht zu ändern */
 async function entwurfZumAendern(tx: Tx, id: string): Promise<{ p: Payslip; e: Employee }> {
   const [p] = await tx.select().from(schema.payslips).where(eq(schema.payslips.id, id)).for("update");
@@ -252,7 +282,7 @@ export async function entwurfNeuBerechnen(actor: string, input: z.input<typeof e
   const { id, entgelt, ...bezuege } = entwurfSchema.parse(input);
   await withActor(actor, async (tx) => {
     const { p, e } = await entwurfZumAendern(tx, id);
-    const r = await berechneMitBezuegen(tx, e, p, await bundesland(tx), entgelt ?? e.monatsgehalt, bezuege);
+    const r = await berechneMitBezuegen(tx, e, p, await bundesland(tx), entgelt ?? gehaltImMonat(e, p.year, p.month), bezuege);
     if (!r.ok) throw new LohnError(r.meldung);
     await tx
       .update(schema.payslips)
@@ -316,7 +346,7 @@ export async function stornieren(
     const land = await bundesland(tx);
     await tx.insert(schema.payslipCancellations).values({ payslipId: id, date: heute, reason: grund });
     await bucheStorno(tx, p, heute);
-    const r = await berechneMitBezuegen(tx, e!, p, land, e!.monatsgehalt, bezuegeAus(p.bestandteile));
+    const r = await berechneMitBezuegen(tx, e!, p, land, gehaltImMonat(e!, p.year, p.month), bezuegeAus(p.bestandteile));
     if (!r.ok) return { entwurf: null, meldung: r.meldung };
     const [neu] = await tx
       .insert(schema.payslips)

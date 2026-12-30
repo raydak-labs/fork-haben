@@ -65,6 +65,34 @@ const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "A
 /** „Oktober 2026“ */
 export const monatsname = (jahr: number, monat: number): string => `${MONATE[monat - 1]} ${jahr}`;
 
+/** Monat ganz nach dem Ende der Beschäftigung */
+export const istNachAustritt = (austritt: string | null, jahr: number, monat: number): boolean =>
+  austritt !== null && austritt < monatsgrenzen(jahr, monat).erster;
+
+/**
+ * Nach dem Austritt gibt es nur noch eine Einmalzahlung. Für sie gelten die Lohnsteuerabzugsmerkmale am Ende des Monats, in
+ * dem sie zufließt, und der Jahresarbeitslohn nach den Angaben des Arbeitnehmers (R 39b.6 Abs. 3 LStR).
+ */
+function pruefeNachAustritt(e: LohnabrechnungEingabe): Fehler | null {
+  if (e.stammdaten.art !== "ggf" || !e.einmalzahlung) {
+    return fehler("ungueltig", `Im ${monatsname(e.jahr, e.monat)} besteht keine Beschäftigung.`);
+  }
+  if (e.entgelt || e.leistungen?.length) return fehler("nicht-unterstuetzt", "Nach dem Austritt ist nur eine Einmalzahlung unterstützt.");
+  if (!e.zahltag?.startsWith(`${e.jahr}-${zwei(e.monat)}-`)) {
+    return fehler(
+      "nicht-unterstuetzt",
+      "Eine Einmalzahlung nach dem Austritt gehört in den Monat, in dem sie gezahlt wird. Zahltag und Monat passen nicht zusammen.",
+    );
+  }
+  if (e.einmalzahlung.geschaetzt) {
+    return fehler(
+      "ungueltig",
+      "Nach dem Austritt richtet sich der voraussichtliche Jahresarbeitslohn nach den Angaben der Person (R 39b.6 Abs. 3 LStR). Trag ihn ein.",
+    );
+  }
+  return null;
+}
+
 /**
  * Nur ganze Monate: Ein Teilmonat braucht anteilige Beitragsbemessungsgrenzen (SV-Tage) und bei der Lohnsteuer
  * Kalendertage als Lohnzahlungszeitraum; beides rechnet Haben noch nicht.
@@ -74,7 +102,8 @@ function pruefeZeitraum(e: LohnabrechnungEingabe): Fehler | null {
   const { erster, letzter } = monatsgrenzen(e.jahr, e.monat);
   const { eintritt, austritt } = e.stammdaten;
   const name = monatsname(e.jahr, e.monat);
-  if (eintritt > letzter || (austritt !== null && austritt < erster)) return fehler("ungueltig", `Im ${name} besteht keine Beschäftigung.`);
+  if (istNachAustritt(austritt, e.jahr, e.monat)) return pruefeNachAustritt(e);
+  if (eintritt > letzter) return fehler("ungueltig", `Im ${name} besteht keine Beschäftigung.`);
   if (eintritt > erster || (austritt !== null && austritt < letzter)) {
     return fehler("nicht-unterstuetzt", `Ein Teilmonat (Eintritt oder Austritt im ${name}) ist nicht unterstützt.`);
   }
@@ -93,10 +122,10 @@ function nichtUnterstuetzt(s: LohnStammdaten, wagen: LohnDienstwagen | null): st
   return offen ? `Die Abrechnung mit ${offen} ist nicht unterstützt.` : null;
 }
 
-function pruefeBetraege(s: LohnStammdaten, barlohn: Cents): string | null {
+function pruefeBetraege(s: LohnStammdaten, barlohn: Cents, ohneEntgelt: boolean): string | null {
   const pruefungen: [boolean, string][] = [
     [ganzNichtNegativ(s.monatsgehalt) && s.monatsgehalt > 0, "Das Monatsgehalt muss ein positiver Betrag in Cent sein"],
-    [ganzNichtNegativ(barlohn) && barlohn > 0, "Das Entgelt des Monats muss ein positiver Betrag in Cent sein"],
+    [ohneEntgelt || (ganzNichtNegativ(barlohn) && barlohn > 0), "Das Entgelt des Monats muss ein positiver Betrag in Cent sein"],
     [
       s.kv.art === "gesetzlich" || (ganzNichtNegativ(s.kv.basisbeitrag) && ganzNichtNegativ(s.kv.arbeitgeberzuschuss)),
       "Die Beiträge zur privaten Versicherung müssen ganze Beträge in Cent sein",
@@ -170,31 +199,41 @@ interface Steuern {
 
 /** Steuern auf den laufenden Arbeitslohn; im Minijob mit Pauschsteuer keine (die trägt der Arbeitgeber, `sv.pauschsteuer`) */
 function steuern(e: LohnabrechnungEingabe, entgelt: Cents): Fehler | Steuern {
-  if (e.stammdaten.art === "minijob") return { lohnsteuer: 0, soli: 0, kirchensteuer: 0 };
+  if (e.stammdaten.art === "minijob" || entgelt === 0) return { lohnsteuer: 0, soli: 0, kirchensteuer: 0 };
   const lst = lohnsteuer(e.jahr, lohnsteuerEingabe(e, entgelt));
   if (!lst.ok) return lst;
   const kirchensteuer = e.stammdaten.konfession ? lohnkirchensteuer(lst.BK, e.bundesland) : 0;
   return { lohnsteuer: lst.LSTLZZ, soli: lst.SOLZLZZ, kirchensteuer };
 }
 
+const nachAustrittHinweis = (nachAustritt: boolean): string[] =>
+  nachAustritt
+    ? [
+        "Zahlung nach dem Austritt: Es gelten Steuerklasse und Kirchensteuermerkmal am Ende des Zahlungsmonats (R 39b.6 Abs. 3 LStR). Ruf die ELStAM dafür neu ab und prüf die Stammdaten.",
+      ]
+    : [];
+
 const plus = (a: Steuern, b: Steuern | undefined): Steuern =>
   b ? { lohnsteuer: a.lohnsteuer + b.lohnsteuer, soli: a.soli + b.soli, kirchensteuer: a.kirchensteuer + b.kirchensteuer } : a;
 
 /**
- * Abrechnung eines ganzen Monats mit laufendem Entgelt, auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts) und Leistungen neben
- * dem Gehalt (leistungen.ts). Zum Barlohn kommt beim Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen
- * (dienstwagen.ts): Er zählt zum Gesamtbrutto und zum steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil
- * er nicht ausgezahlt wird. Andere steuerpflichtige Sachbezüge, Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
+ * Abrechnung eines ganzen Monats mit laufendem Entgelt, auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts) und Leistungen
+ * neben dem Gehalt (leistungen.ts); nach dem Austritt nur einer Einmalzahlung. Zum Barlohn kommt beim
+ * Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen (dienstwagen.ts): Er zählt zum Gesamtbrutto und zum
+ * steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil er nicht ausgezahlt wird. Andere steuerpflichtige
+ * Sachbezüge, Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen
+ * Fälle selbst ab.
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
   const s = e.stammdaten;
   if (s.art === "beschaeftigt") return fehler("nicht-unterstuetzt", "Bitte sozialversicherungspflichtig Beschäftigte extern abrechnen.");
-  const barlohn = e.entgelt ?? s.monatsgehalt;
+  const nachAustritt = istNachAustritt(s.austritt, e.jahr, e.monat);
+  const barlohn = nachAustritt ? 0 : (e.entgelt ?? s.monatsgehalt);
   const zeitraum = pruefeZeitraum(e);
   if (zeitraum) return zeitraum;
-  const ungueltig = pruefeBetraege(s, barlohn);
+  const ungueltig = pruefeBetraege(s, barlohn, nachAustritt);
   if (ungueltig) return fehler("ungueltig", `${ungueltig}.`);
-  const wagen = dienstwagenImMonat(s.dienstwagen, monatsgrenzen(e.jahr, e.monat));
+  const wagen = nachAustritt ? null : dienstwagenImMonat(s.dienstwagen, monatsgrenzen(e.jahr, e.monat));
   const offen = nichtUnterstuetzt(s, wagen);
   if (offen) return fehler("nicht-unterstuetzt", offen);
   const sachbezuege = wagen ? dienstwagenBestandteile(wagen) : [];
@@ -214,7 +253,12 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   const pauschal = s.art === "minijob";
   const netto = brutto - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
   const zuschuss = s.kv.art === "privat" ? s.kv.arbeitgeberzuschuss : 0;
-  const bestandteile = [bestandteil(s, barlohn), ...sachbezuege, ...(einmal ? [einmal.bestandteil] : []), ...leistungen.bestandteile];
+  const bestandteile = [
+    ...(nachAustritt ? [] : [bestandteil(s, barlohn)]),
+    ...sachbezuege,
+    ...(einmal ? [einmal.bestandteil] : []),
+    ...leistungen.bestandteile,
+  ];
   const auszahlung = netto + ausgezahlteLeistungen(bestandteile) + zuschuss - sachbezugKfz;
   if (auszahlung < 0) {
     return fehler(
@@ -236,8 +280,8 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
     sv: beitraege,
     netto,
     auszahlung,
-    steuertage: 30,
+    steuertage: nachAustritt ? 0 : 30,
     svTage: s.art === "ggf" ? 0 : 30,
-    hinweise: vorlaeufig ? [vorlaeufig] : [],
+    hinweise: [...(vorlaeufig ? [vorlaeufig] : []), ...nachAustrittHinweis(nachAustritt)],
   };
 }

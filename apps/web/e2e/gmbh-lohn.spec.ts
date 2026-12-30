@@ -389,6 +389,24 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await bestaetigen(page, "Entwurf löschen");
   await expect(erika.getByRole("button", { name: "Entwurf löschen" })).toHaveCount(0);
 
+  // Nach dem Austritt bekommt Max nur noch eine Einmalzahlung, ohne Gehalt; den Entwurf wieder löschen
+  await go(lohnSeite);
+  const danach = page.getByRole("form", { name: "Einmalzahlung nach dem Austritt" });
+  await expect(danach.getByLabel("Person")).toContainText("Max Kurzzeit");
+  await danach.getByLabel("Betrag der Einmalzahlung").fill("20.000,00");
+  await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
+  await expect(page.getByText(/nach den Angaben der Person/)).toBeVisible();
+  expect(await axe(), "/lohn mit Einmalzahlung nach dem Austritt").toEqual([]);
+  await danach.getByLabel("Voraussichtlicher Jahresarbeitslohn").fill("72.000,00");
+  await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
+  await expect(page.getByText("Entwurf angelegt.", { exact: true })).toBeVisible();
+  const zahlung = page.getByRole("region", { name: "Max Kurzzeit" }).getByRole("region", { name: /^1\. Abrechnung Stufe A/ });
+  await expect(zahlung.getByRole("row", { name: "Brutto" })).toContainText("20.000,00");
+  await expect(zahlung.getByLabel("Entgelt dieses Monats")).toHaveCount(0);
+  await zahlung.getByRole("button", { name: "Entwurf löschen" }).click();
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(danach).toBeVisible();
+
   await page.getByRole("link", { name: `Lohnsteuerbescheinigungen ${lohnJahr}` }).click();
   await page.waitForURL(`**/lohn/bescheinigung/${lohnJahr}`);
   await warteAufSeite(page);

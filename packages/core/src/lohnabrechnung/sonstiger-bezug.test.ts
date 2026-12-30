@@ -184,3 +184,38 @@ describe("voraussichtlicher Jahresarbeitslohn (R 39b.6 LStR)", () => {
     expect(r).toEqual({ betrag: 12 * 6000_00 + 10 * 400_00, ohneAbrechnung: [1, 2, 4] });
   });
 });
+
+describe("Einmalzahlung nach dem Austritt (R 39b.6 Abs. 3 LStR)", () => {
+  const ausgeschieden = { ...GGF, austritt: "2025-09-30", steuerklasse: 6 as const };
+  const zahlung = { ...TANTIEME, jahresarbeitslohn: 0, geschaetzt: false };
+  const danach = (mehr: Partial<LohnabrechnungEingabe> = {}) => eingabe({ stammdaten: ausgeschieden, einmalzahlung: zahlung, ...mehr });
+
+  it("rechnet nur die Einmalzahlung, ohne Gehalt", () => {
+    // PAP-XML 2026: StKl VI, JRE4 0 €, SONSTB 20.000 €, KVZ 2,9 %, PVZ 1 → STS und BKS 3.547,00 €, SOLZS 0 €
+    const r = rechne(danach());
+    expect(r).toMatchObject({ brutto: 20_000_00, steuerBrutto: 20_000_00, svBrutto: 0, lohnsteuer: 3547_00, soli: 0, kirchensteuer: 319_23 });
+    expect(r).toMatchObject({ netto: 16_133_77, auszahlung: 16_133_77, steuertage: 0, svTage: 0 });
+    expect(r.bestandteile.map((b) => b.bezeichnung)).toEqual(["Tantieme 2025"]);
+    expect(r.hinweise.join(" ")).toContain("nach dem Austritt");
+  });
+
+  it("rechnet keinen Sachbezug mehr für einen Dienstwagen ohne eingetragenes Ende", () => {
+    const dienstwagen = { listenpreis: 40_000_00, antrieb: "verbrenner" as const, entfernungKm: 0, ab: "2025-01-01", bis: null };
+    expect(rechne(danach({ stammdaten: { ...ausgeschieden, dienstwagen } }))).toEqual(rechne(danach()));
+  });
+
+  it("im Monat des Austritts bleibt das Gehalt", () => {
+    expect(rechne(danach({ stammdaten: { ...ausgeschieden, austritt: "2026-05-31" } })).brutto).toBe(26_000_00);
+  });
+
+  it.each([
+    ["ohne Einmalzahlung", { einmalzahlung: undefined }, "ungueltig", /keine Beschäftigung/],
+    ["im Minijob", { stammdaten: { ...ausgeschieden, art: "minijob" as const } }, "ungueltig", /keine Beschäftigung/],
+    ["mit vorgeschlagenem Jahresarbeitslohn", { einmalzahlung: TANTIEME }, "ungueltig", /Angaben der Person/],
+    ["mit laufendem Entgelt", { entgelt: 100_00 }, "nicht-unterstuetzt", /nur eine Einmalzahlung/],
+    ["mit einer Leistung", { leistungen: [{ art: "gutschein" as const, betrag: 50_00 }] }, "nicht-unterstuetzt", /nur eine Einmalzahlung/],
+    ["mit Zahltag in einem anderen Monat", { zahltag: "2026-06-01" }, "nicht-unterstuetzt", /Zahltag und Monat/],
+  ])("%s: Meldung statt Rechnung", (_, mehr, grund, meldung) => {
+    expect(lohnabrechnung(danach(mehr))).toMatchObject({ ok: false, grund, meldung: expect.stringMatching(meldung) });
+  });
+});

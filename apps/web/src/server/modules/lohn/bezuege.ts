@@ -5,6 +5,7 @@ import {
   einmalzahlungAus,
   formatEuro,
   inCents,
+  istNachAustritt,
   type Leistung,
   type LeistungEingabe,
   leistungVon,
@@ -70,9 +71,9 @@ export function bezuegeAus(bestandteile: readonly Bestandteil[]): Bezuege {
   };
 }
 
-/** Der Monat, für den gerechnet wird; `id` ist die Abrechnung selbst, die beim Blick auf das Jahr nicht mitzählt */
+/** Der Monat, für den gerechnet wird; `id` ist die Abrechnung selbst, die beim Blick auf das Jahr nicht mitzählt, null vor dem Anlegen */
 export interface Lohnmonat {
-  id: string;
+  id: string | null;
   year: number;
   month: number;
   zahltag: string;
@@ -90,7 +91,15 @@ async function andereAbrechnungen(tx: Tx, employeeId: string, m: Lohnmonat) {
     .select({ monat: p.month, bestandteile: p.bestandteile })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
-    .where(and(eq(p.employeeId, employeeId), eq(p.year, m.year), ne(p.id, m.id), isNull(schema.payslipCancellations.id), ohneAlteEntwuerfe()));
+    .where(
+      and(
+        eq(p.employeeId, employeeId),
+        eq(p.year, m.year),
+        m.id === null ? undefined : ne(p.id, m.id),
+        isNull(schema.payslipCancellations.id),
+        ohneAlteEntwuerfe(),
+      ),
+    );
 }
 
 /** Monate des Jahres mit Lohn: beschäftigt, auch nur für einen Teil (`teilweise`), und nicht als ruhend vermerkt */
@@ -103,6 +112,10 @@ function monateMitLohn(e: Employee, year: number): { monat: number; teilweise: b
     return [{ monat, teilweise: e.eintritt > erster || (e.austritt !== null && e.austritt < letzter) }];
   });
 }
+
+/** Sachbezug Dienstwagen eines Monats nach den Stammdaten; mit der Beschäftigung endet auch ein Wagen ohne eingetragenes Ende */
+const dienstwagenIm = (e: Employee, year: number, monat: number) =>
+  istNachAustritt(e.austritt, year, monat) ? 0 : dienstwagenMonatswert(e.dienstwagen, monatsgrenzen(year, monat));
 
 const monatsliste = (year: number, monate: readonly number[]) => monate.map((monat) => monatsname(year, monat)).join(", ");
 
@@ -132,7 +145,7 @@ function einmalzahlungEingabe(
     monat: m.month,
     entgelt,
     monatsgehalt: e.monatsgehalt,
-    sachbezugIm: (monat) => dienstwagenMonatswert(e.dienstwagen, monatsgrenzen(m.year, monat)),
+    sachbezugIm: (monat) => dienstwagenIm(e, m.year, monat),
     beschaeftigt: monate.map(({ monat }) => monat),
     abrechnungen,
   });

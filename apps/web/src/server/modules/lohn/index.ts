@@ -23,6 +23,8 @@ export { searchEmployees, type EmployeeHit } from "./search.ts";
 export {
   abrechnen,
   berechne,
+  einmalzahlungNachAustritt,
+  nachAustrittSchema,
   abrechnenSchema,
   entwurfLoeschen,
   entwurfNeuBerechnen,

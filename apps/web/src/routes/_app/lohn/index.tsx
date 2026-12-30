@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { z } from "zod/mini";
 import { AbrechnungKarte } from "../../../components/lohn/AbrechnungKarte.tsx";
+import { NachAustritt } from "../../../components/lohn/NachAustritt.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -255,6 +256,7 @@ function LohnPage() {
         {data.monat.zeilen.map((z) => (
           <MitarbeiterMonat key={z.employee.id} zeile={z} />
         ))}
+        <NachAustritt key={`${data.monat.year}-${data.monat.month}-austritt`} monat={data.monat} />
         <LohnZahlungen key={`${data.monat.year}-${data.monat.month}`} name={data.monat.name} data={data.zahlungen} />
         <MitarbeiterListe data={data} />
       </div>

@@ -90,7 +90,7 @@ function leseEssen(w: BezuegeWerte): Gelesen<{ leistung: NonNullable<Bezuege["le
   return { ok: true, leistung: [{ art: "essen", mahlzeiten: Number(w.mahlzeiten), zuschuss, eigenanteil }] };
 }
 
-function leseEinmalzahlung(w: BezuegeWerte): Gelesen<{ einmalzahlung: Bezuege["einmalzahlung"] }> {
+export function leseEinmalzahlung(w: BezuegeWerte): Gelesen<{ einmalzahlung: Bezuege["einmalzahlung"] }> {
   if (!w.einmalArt) return { ok: true, einmalzahlung: null };
   const betrag = parseEuro(w.einmalBetrag);
   if (!betrag || betrag < 0) return { ok: false, meldung: amountError("den Betrag der Einmalzahlung") };
@@ -102,13 +102,15 @@ function leseEinmalzahlung(w: BezuegeWerte): Gelesen<{ einmalzahlung: Bezuege["e
   return { ok: true, einmalzahlung: { art: w.einmalArt, bezeichnung, betrag, jahresarbeitslohn } };
 }
 
-export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial<BezuegeWerte>) => void }) {
+type FelderProps = { w: BezuegeWerte; set: (mehr: Partial<BezuegeWerte>) => void };
+
+export function EinmalzahlungFelder({ w, set, nachAustritt = false }: FelderProps & { nachAustritt?: boolean }) {
   return (
-    <div className="form-row cols-2">
+    <>
       <Field label="Einmalzahlung">
         {(control) => (
           <select {...control} value={w.einmalArt} onChange={(e) => set({ einmalArt: e.target.value as BezuegeWerte["einmalArt"] })}>
-            <option value="">keine</option>
+            {!nachAustritt && <option value="">keine</option>}
             {Object.entries(EINMALZAHLUNGEN).map(([art, name]) => (
               <option key={art} value={art}>
                 {name}
@@ -136,13 +138,24 @@ export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial
             )}
           </Field>
           <Field
-            label="Voraussichtlicher Jahresarbeitslohn (optional)"
-            hint="Ohne diese Einmalzahlung. Leer: Haben rechnet ihn aus den Abrechnungen und dem Monatsgehalt"
+            label={nachAustritt ? "Voraussichtlicher Jahresarbeitslohn" : "Voraussichtlicher Jahresarbeitslohn (optional)"}
+            hint={
+              nachAustritt
+                ? "Ohne diese Einmalzahlung, nach Angaben der Person. In Steuerklasse VI zählt Lohn anderer Arbeitgeber nicht mit"
+                : "Ohne diese Einmalzahlung. Leer: Haben rechnet ihn aus den Abrechnungen und dem Monatsgehalt"
+            }
           >
             {(control) => <input {...control} inputMode="decimal" value={w.jahresarbeitslohn} onChange={(e) => set({ jahresarbeitslohn: e.target.value })} />}
           </Field>
         </>
       )}
+    </>
+  );
+}
+
+export function LeistungFelder({ w, set }: FelderProps) {
+  return (
+    <>
       <Field label="Internetzuschuss im Monat (optional)" hint={`Pauschal versteuert, höchstens ${formatEuro(INTERNET_HOECHSTENS)}`}>
         {(control) => <input {...control} inputMode="decimal" value={w.internet} onChange={(e) => set({ internet: e.target.value })} />}
       </Field>
@@ -170,6 +183,6 @@ export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial
           </Field>
         </>
       )}
-    </div>
+    </>
   );
 }
