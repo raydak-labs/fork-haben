@@ -63,7 +63,7 @@ Was Haben nicht sicher kann, meldet es als „nicht unterstützt“ und rechnet 
 
 | Stufe | Beschäftigung | Was Haben rechnet |
 | --- | --- | --- |
-| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer in den Steuerklassen I bis VI ohne Renten- und Arbeitslosenversicherung, auch auf eine [Einmalzahlung](lohn-abrechnung.md#einmalzahlung) wie die Tantieme, dazu [pauschal versteuerte Leistungen](lohn-abrechnung.md#leistungen-neben-dem-gehalt); freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers; auf Wunsch mit [Dienstwagen](lohn-dienstwagen.md) als Sachbezug |
+| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer in den Steuerklassen I bis VI ohne Renten- und Arbeitslosenversicherung, auch auf eine [Einmalzahlung](lohn-abrechnung.md#einmalzahlung) wie die Tantieme, dazu [pauschal versteuerte Leistungen](lohn-abrechnung.md#leistungen-neben-dem-gehalt); freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers; auf Wunsch mit [Dienstwagen](lohn-dienstwagen.md) als Sachbezug und einem weiteren [Sachbezug](lohn-abrechnung.md#steuerpflichtiger-sachbezug), dessen Wert du einträgst |
 | B | Minijob im gewerblichen Bereich mit Pauschsteuer | Der Arbeitgeber zahlt Pauschalen zur Kranken- und Rentenversicherung, 2 % Pauschsteuer und die Umlagen einschließlich Insolvenzgeldumlage. Ohne Befreiung gehen 3,6 % für die Rentenversicherung vom Lohn ab, bei weniger als 175 € kann der [Mindestbeitrag](https://www.minijob-zentrale.de/DE/die-minijobs/rentenversicherungspflicht/detailseite.html) den Eigenanteil erhöhen. Haben rundet wie der Minijob-Rechner der Minijob-Zentrale. |
 
 **Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](lohn-mitarbeiter.md#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
@@ -73,7 +73,8 @@ Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammda
 Nicht unterstützt sind:
 
 - Stundenlohn (Haben rechnet mit dem Monatsgehalt),
-- Einmalzahlungen im Minijob, Abfindungen mit ermäßigter Steuer, andere Sachbezüge als der [Dienstwagen](lohn-dienstwagen.md) des Geschäftsführers, Betriebsrente,
+- Einmalzahlungen im Minijob, Abfindungen mit ermäßigter Steuer, Betriebsrente,
+- den Wert eines anderen Sachbezugs als des [Dienstwagens](lohn-dienstwagen.md) berechnen (du trägst ihn ein) und Sachbezüge im Minijob,
 - Kurzarbeit, Pfändungen, Teilmonate (Eintritt oder Austritt im Monat), Mehrfachbeschäftigung in der Sozialversicherung,
 - das Faktorverfahren, Freibeträge aus den ELStAM,
 - ein Zuschuss zur privaten Krankenversicherung des Geschäftsführers,

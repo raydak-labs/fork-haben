@@ -101,7 +101,8 @@ export type LeistungEingabe =
   | { art: "gutschein"; betrag: Cents }
   /** `bisher`: im Kalenderjahr schon abgerechnet, für den Höchstbetrag */
   | { art: "erholung"; betrag: Cents; bisher: Cents }
-  | ({ art: "essen" } & Essenszuschuss);
+  | ({ art: "essen" } & Essenszuschuss)
+  | ({ art: "sachbezug" } & Sachbezug);
 
 export interface Essenszuschuss {
   mahlzeiten: number;
@@ -111,7 +112,18 @@ export interface Essenszuschuss {
   eigenanteil: Cents;
 }
 
-export type LeistungArt = LeistungEingabe["art"];
+/** Eingetragener steuerpflichtiger Sachbezug eines Monats, etwa ein überlassener E-Roller (sachbezug.ts) */
+export interface Sachbezug {
+  /** Text auf der Entgeltabrechnung */
+  bezeichnung: string;
+  /** Laufender steuerpflichtiger Arbeitslohn; 0, wenn der Bezug nur umsatzsteuerpflichtig ist */
+  lohnwert: Cents;
+  /** Wert für die Umsatzsteuer, brutto; 0 ohne Umsatzsteuer */
+  umsatzsteuerwert: Cents;
+}
+
+/** Leistungen, die nicht zum steuerpflichtigen Arbeitslohn gehören */
+export type LeistungArt = Exclude<LeistungEingabe["art"], "sachbezug">;
 
 export interface LohnabrechnungEingabe {
   jahr: number;
@@ -167,10 +179,11 @@ export interface Bestandteil {
   svPflichtig: boolean;
   gesamtbrutto: boolean;
   /**
-   * Sachbezug Dienstwagen: zählt zum Gesamtbrutto, wird aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV). Fehlt beim Barlohn
-   * und in Abrechnungen aus der Zeit vor #2293; an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
+   * Sachbezug: zählt zum Gesamtbrutto, wird aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV). Dienstwagen („kfz“) oder
+   * eingetragener Sachbezug, `betrag` ist dann der Lohnwert. Fehlt beim Barlohn und in Abrechnungen aus der Zeit vor #2293;
+   * an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
    */
-  sachbezug?: "kfz";
+  sachbezug?: "kfz" | Pick<Sachbezug, "umsatzsteuerwert">;
   /** Nur an einer Einmalzahlung */
   sonstigerBezug?: SonstigerBezug;
   /** Nur an einer Leistung neben dem Gehalt */
@@ -196,7 +209,10 @@ export interface Lohnabrechnung {
   sv: SvBeitraege;
   /** Gesamtbrutto abzüglich Steuern und Anteile des Beschäftigten zur Sozialversicherung (§ 1 Abs. 2 Nr. 4 EBV) */
   netto: Cents;
-  /** Netto zuzüglich Leistungen neben dem Gehalt und Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des Sachbezugs Dienstwagen (§ 1 Abs. 2 Nr. 5 bis 7 EBV) */
+  /**
+   * Netto zuzüglich Leistungen neben dem Gehalt und Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des schon
+   * erhaltenen Sachbezugs (§ 1 Abs. 2 Nr. 5 und 7 EBV)
+   */
   auszahlung: Cents;
   /** Steuer- und Sozialversicherungstage im Abrechnungszeitraum (§ 1 Abs. 1 Nr. 6 EBV) */
   steuertage: number;

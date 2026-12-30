@@ -26,6 +26,8 @@ const GGF: EmployeeInput = {
 
 describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", () => {
   let lohn: typeof import("./index.ts");
+  let vat: typeof import("../umsatzsteuer/index.ts");
+  let auswertungen: typeof import("../auswertungen/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   const heute = "2026-12-20";
@@ -33,6 +35,8 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
   beforeAll(async () => {
     sql = await setupTestDb();
     lohn = await import("./index.ts");
+    vat = await import("../umsatzsteuer/index.ts");
+    auswertungen = await import("../auswertungen/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -123,6 +127,7 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     // 7.000 € im Mai, 6.000 € in den elf anderen Monaten und zwölfmal der Wagen
     expect(mit.hinweise.join(" ")).toContain("77.800,00");
     expect(mit.brutto).toBe(27_400_00);
+    expect(await lohnHinweise(5)).toEqual(["1 Lohnabrechnung mit umsatzsteuerpflichtigem Sachbezug noch nicht festgeschrieben."]);
 
     await lohn.festschreiben(actor, { id: p.id }, heute);
     // Im Wert des Wagens stecken 19 % Umsatzsteuer: 63,87 €
@@ -279,6 +284,64 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     await lohn.stornieren(actor, { id: p.id }, heute);
     expect((await zeilen()).summe).toMatchObject({ pauschalBrutto: 0, steuerfrei: 0, pauschsteuer: 0 });
     expect((await offen(id, 8)).auszahlung).toBe(6000_00 - 1289_33 + 115_05);
+  });
+
+  /** Was die Vorprüfung der Voranmeldung zu offenen Lohnentwürfen sagt */
+  async function lohnHinweise(month: number) {
+    const zeitraum = { year: 2026, month };
+    const hinweise = await auswertungen.vorpruefung(zeitraum, await vat.computeVatFigures(zeitraum));
+    return hinweise.filter((h) => h.link === "/lohn").map((h) => h.text);
+  }
+
+  it.each(["soll", "ist"])("Sachbezug (%s-Versteuerung): Lohnsteuer, Lohnkonto, Voranmeldung, Übernahme und Storno", async (versteuerung) => {
+    await sql`update company set versteuerung = ${versteuerung}`;
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
+    const p = await entwurf(id, 8);
+    const roller = { art: "sachbezug", bezeichnung: "E-Roller", lohnwert: 300_00, umsatzsteuerwert: 1190_00 } as const;
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [roller] });
+    expect(await lohnHinweise(8)).toEqual(["1 Lohnabrechnung mit umsatzsteuerpflichtigem Sachbezug noch nicht festgeschrieben."]);
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect(await lohnHinweise(8)).toEqual([]);
+    expect((await auswertungen.gesamtumsatzForYear(2026)).items).toMatchObject([{ net: 1000_00, occurredOn: "2026-08-31", decision: "included" }]);
+    const [zeile] = (await lohn.lohnkontoDesJahres(id, 2026))!.konto.zeilen;
+    expect(zeile).toMatchObject({ brutto: 6300_00, sachbezug: 300_00, steuerBrutto: 6300_00 });
+    expect((await buchung(p.id)).filter(([konto]) => !/^(37|6024)/.test(konto as string))).toEqual([
+      ["3806", 0, 190_00],
+      ["4946", 890_00, 0],
+      ["4947", 0, 1000_00],
+      ["6073", 300_00, 0],
+    ]);
+    const august = () => vat.computeVatFigures({ year: 2026, month: 8 });
+    const f = await august();
+    expect(f).toMatchObject({ kz81: 1000_00, tax81: 190_00 });
+    expect(f.revenue).toMatchObject([{ type: "sachbezug", base: 1000_00, tax: 190_00, date: "2026-08-31" }]);
+
+    const september = await entwurf(id, 9);
+    expect(september.brutto).toBe(6300_00);
+    await lohn.festschreiben(actor, { id: september.id }, heute);
+
+    expect((await lohn.stornieren(actor, { id: p.id }, heute)).meldung).toBeNull();
+    expect((await offen(id, 8)).brutto).toBe(6300_00);
+    expect(await august()).toMatchObject({ kz81: 0, tax81: 0 });
+    expect((await lohn.lohnkontoDesJahres(id, 2026))!.konto.summe.sachbezug).toBe(300_00);
+  });
+
+  it("Sachbezug als Kleinunternehmer: ohne Umsatzsteuer gebucht, zählt im Gesamtumsatz", async () => {
+    await sql`update company set kleinunternehmer = true`;
+    // Ohne Verlauf gilt der heutige Stand für jeden Monat
+    await leeren(sql)`truncate kleinunternehmer_changes`;
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const p = await entwurf(id, 8);
+    const roller = { art: "sachbezug", bezeichnung: "E-Roller", lohnwert: 3_00, umsatzsteuerwert: 12_00 } as const;
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [roller] });
+    expect(await lohnHinweise(8)).toEqual([]);
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect((await buchung(p.id)).filter(([konto]) => /^(49|60[^2])/.test(konto as string))).toEqual([
+      ["4946", 9_00, 0],
+      ["4949", 0, 12_00],
+      ["6073", 3_00, 0],
+    ]);
+    expect((await auswertungen.gesamtumsatzForYear(2026)).items).toMatchObject([{ net: 12_00, occurredOn: "2026-08-31", decision: "included" }]);
   });
 
   it("weist eine Einmalzahlung mit Zahltag im Folgejahr ab, auch wenn sich der Zahltag erst danach ändert", async () => {

@@ -1,4 +1,4 @@
-import { formatDecimal, type Lohnkonto, lohnkontoSachbezug } from "@haben/core";
+import { formatDecimal, type Lohnkonto, lohnkontoSachbezuege } from "@haben/core";
 import { formatDate } from "./format.ts";
 import { renderBlattPdf } from "./pdf.ts";
 
@@ -42,7 +42,6 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     ].map(betrag),
   ];
   const s = k.summe;
-  const sachbezug = lohnkontoSachbezug(k);
   return {
     docTitle: `Lohnkonto ${k.jahr} ${m.vorname} ${m.nachname}`,
     author: a.name,
@@ -67,7 +66,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       "Art",
       "Merkmale",
       "Brutto",
-      "davon\nDienstwagen",
+      "davon\nSachbezug",
       "Steuer-\npflichtig",
       "davon\neinmalig",
       "Steuer-\nfrei",
@@ -104,9 +103,9 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     ],
     leer: k.zeilen.length === 0 ? `Im Jahr ${k.jahr} ist keine Abrechnung festgeschrieben.` : null,
     hinweise: [
-      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Einmalzahlungen stehen in „Brutto“ und „Steuerpflichtig“ und noch einmal für sich. Andere steuerpflichtige Sachbezüge als den Dienstwagen, Freibeträge aus den ELStAM und Versorgungsbezüge rechnet Haben nicht.",
+      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Einmalzahlungen und Sachbezüge stehen in „Brutto“ und „Steuerpflichtig“ und noch einmal für sich. Freibeträge aus den ELStAM und Versorgungsbezüge rechnet Haben nicht.",
       // § 4 Abs. 2 Nr. 3 Satz 2 LStDV: Bezeichnung, Abgabezeitraum, Entgelt und Wert des Sachbezugs
-      sachbezug ? `Sachbezug Dienstwagen: ${sachbezug}.` : "",
+      ...lohnkontoSachbezuege(k).map(([bezeichnung, angabe]) => `${bezeichnung}: ${angabe}.`),
       k.aufbewahrenBis
         ? `Aufbewahren bis ${formatDate(k.aufbewahrenBis)} (Ablauf des sechsten Kalenderjahres nach der letzten Lohnzahlung, § 41 Abs. 1 Satz 9 EStG).`
         : "",

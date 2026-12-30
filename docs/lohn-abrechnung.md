@@ -61,17 +61,33 @@ Mit Kirchensteuerpflicht trägt die Firma auch Kirchensteuer auf die pauschale L
 | Essenszuschuss für arbeitstägliche Mahlzeiten (Satz 1 Nr. 1) | 15 Mahlzeiten im Monat, je Mahlzeit 3,10 € über dem Sachbezugswert (2025: 7,50 €, 2026: 7,67 €, 2027: 7,80 €) | je Arbeitstag eine gekaufte Mahlzeit, die mindestens so viel kostet wie der Zuschuss; nicht an Tagen mit Urlaub, Krankheit oder Auswärtstätigkeit |
 | Erholungsbeihilfe (Satz 1 Nr. 3) | 156 € im Kalenderjahr | die Zahlung muss für die Erholung verwendet werden; halte das schriftlich fest |
 
-Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Kalendermonat, nur zusätzlich zum ohnehin geschuldeten Arbeitslohn (§ 8 Abs. 2 Satz 11 EStG). Die Grenze gilt für alle Sachbezüge des Monats zusammen, auch für solche, die Haben nicht kennt. Haben hält ihn auf der Abrechnung und im Lohnkonto fest. Ausgezahlt und gebucht wird er nicht; das macht die Rechnung des Anbieters als Eingangsbeleg.
+Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Kalendermonat, nur zusätzlich zum ohnehin geschuldeten Arbeitslohn (§ 8 Abs. 2 Satz 11 EStG). In die Grenze zählen auch andere Sachbezüge des Monats, die mit dem üblichen Endpreis bewertet werden; das prüft Haben nicht. Haben hält ihn auf der Abrechnung und im Lohnkonto fest. Ausgezahlt und gebucht wird er nicht; das macht die Rechnung des Anbieters als Eingangsbeleg.
 
 - Eine pauschal versteuerte Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
 - Der Internetzuschuss muss zusätzlich zum ohnehin geschuldeten Arbeitslohn kommen, eine Umwandlung von Gehalt geht nicht.
-- Internetzuschuss und Gutschein übernimmt der nächste Entwurf, die anderen Leistungen nicht. Gehen sie nach einer Änderung der Stammdaten nicht mehr, fallen sie mit einem Hinweis weg.
+- Internetzuschuss, Gutschein und steuerpflichtigen Sachbezug übernimmt der nächste Entwurf, die anderen Leistungen nicht. Gehen sie nach einer Änderung der Stammdaten nicht mehr, fallen sie mit einem Hinweis weg.
 - Trag den Essenszuschuss nur ein, wenn du ihn mit dem Gehalt auszahlst. Läuft er über einen Anbieter mit eigener Rechnung, wäre er sonst doppelt gebucht und ausgezahlt.
 - Vom **Essenszuschuss** ist nur der Sachbezugswert abzüglich deines Eigenanteils zu versteuern, der Rest ist steuerfrei. Beispiel 2026: 15 Mahlzeiten mit 7,67 € Zuschuss und 3,00 € Eigenanteil sind 115,05 €. Davon versteuert die Firma 15 × 1,57 € = 23,55 € mit 5,88 € Lohnsteuer und 0,32 € Soli.
 - Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
 - Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41.
 
 Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss oder Gutschein über 50 € und das vereinfachte Verfahren bei der Kirchensteuer sind nicht unterstützt.
+
+### Steuerpflichtiger Sachbezug
+
+Überlässt die Firma dem Gesellschafter-Geschäftsführer etwas zur privaten Nutzung, etwa einen E-Roller, ist das laufender Arbeitslohn. Einen [Dienstwagen](lohn-dienstwagen.md) mit Verbrennungsmotor rechnet Haben aus den Stammdaten. Für alles andere trägst du im Entwurf die Werte des Monats ein:
+
+| Feld | Was du einträgst |
+| --- | --- |
+| Steuerpflichtiger Sachbezug im Monat | Wert für die Lohnsteuer. Er erhöht Brutto und Lohnsteuer und geht nach dem Netto wieder ab, weil du ihn schon hast. Bei einem lohnsteuerfreien, aber umsatzsteuerpflichtigen Bezug 0,00 €. |
+| Wert des Sachbezugs für die Umsatzsteuer | Bruttowert, aus dem Haben 19 % herausrechnet. Ohne Umsatzsteuer 0,00 €. |
+| Bezeichnung des Sachbezugs | Text auf der Entgeltabrechnung, sonst „Sachbezug“. |
+
+- Haben berechnet die beiden Werte nicht und prüft sie nicht. Lass sie dir bei der ersten Abrechnung vom Steuerberater bestätigen.
+- Die Werte können sich unterscheiden: Der Listenpreis eines Elektrofahrzeugs zählt für die Lohnsteuer nur zum Teil, für die Umsatzsteuer ganz ([Abschn. 15.23 Abs. 11 UStAE](https://www.steuerschroeder.de/steuergesetze/ustae/15.23)). Fahrten zwischen Wohnung und erster Tätigkeitsstätte können den Wert erhöhen.
+- Mehrere Sachbezüge eines Monats zählst du zusammen. Ein Sachbezug zu 7 % Umsatzsteuer ist nicht unterstützt.
+- Die Umsatzsteuer steht im Abrechnungsmonat in Kz 81 der [Voranmeldung](umsatzsteuer-kennzahlen.md), bei Ist und Soll, sobald die Abrechnung festgeschrieben ist. Als Kleinunternehmer bucht Haben den Wert ohne Umsatzsteuer; im [Gesamtumsatz](auswertungen-gesamtumsatz.md) zählt er.
+- Wie Haben bucht, steht unter [Sachbezug buchen](buchhaltung-buchungssaetze-lohn.md#mit-eingetragenem-sachbezug).
 
 ## Prüfen und festschreiben
 
@@ -122,7 +138,7 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
 - je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer (bei Leistungen einschließlich Soli und Kirchensteuer), steuerfreie Bezüge und die Beiträge zur Sozialversicherung;
-- den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
+- Sachbezüge als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV nennen dazu jeden Sachbezug einzeln: den [Dienstwagen](lohn-dienstwagen.md), laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt, und einen eingetragenen mit seinem Wert im Jahr. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
 

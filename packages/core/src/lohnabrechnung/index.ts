@@ -2,7 +2,8 @@ import { erstesJahrAltersentlastung, lohnkirchensteuer, lohnsteuer, type Lohnste
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
 import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
-import { ausgezahlteLeistungen, pauschalBesteuerteLeistungen, rechneLeistungen } from "./leistungen.ts";
+import { nachDemNetto, pauschalBesteuerteLeistungen, rechneLeistungen } from "./leistungen.ts";
+import { sachbezugLohnwert } from "./sachbezug.ts";
 import { rechneEinmalzahlung } from "./sonstiger-bezug.ts";
 import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnDienstwagen, LohnStammdaten } from "./typen.ts";
 
@@ -22,10 +23,12 @@ export type {
   LohnDienstwagen,
   LohnKrankenversicherung,
   LohnStammdaten,
+  Sachbezug,
 } from "./typen.ts";
 export { DIENSTWAGEN_LISTENPREIS_MIN, dienstwagenMonatswert, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
+export { sachbezugAus, sachbezugImBrutto, sachbezugLohnwert, sachbezugUmsatz } from "./sachbezug.ts";
 export { einmalzahlungAus, laufendesEntgelt, sonstigeBezuege, voraussichtlicherJahresarbeitslohn } from "./sonstiger-bezug.ts";
-export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
+export { lohnkonto, lohnkontoCsv, lohnkontoSachbezuege, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 export {
   ausgezahlteLeistungen,
   ERHOLUNG_HOECHSTENS,
@@ -34,6 +37,7 @@ export {
   INTERNET_HOECHSTENS,
   istAusgezahlteLeistung,
   leistungVon,
+  nachDemNetto,
   pauschaleSteuer,
   pauschaleSteuerGesamt,
   pauschalBesteuerteLeistungen,
@@ -220,10 +224,10 @@ const plus = (a: Steuern, b: Steuern | undefined): Steuern =>
 /**
  * Abrechnung eines ganzen Monats mit laufendem Entgelt, auf Wunsch einer Einmalzahlung (sonstiger-bezug.ts) und Leistungen
  * neben dem Gehalt (leistungen.ts); nach dem Austritt nur einer Einmalzahlung. Zum Barlohn kommt beim
- * Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen (dienstwagen.ts): Er zählt zum Gesamtbrutto und zum
- * steuerpflichtigen Arbeitslohn und geht nach dem Netto wieder ab, weil er nicht ausgezahlt wird. Andere steuerpflichtige
- * Sachbezüge, Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen
- * Fälle selbst ab.
+ * Gesellschafter-Geschäftsführer der Sachbezug für einen Dienstwagen (dienstwagen.ts) und ein eingetragener (sachbezug.ts): Beide zählen
+ * zum Gesamtbrutto und zum steuerpflichtigen Arbeitslohn und gehen nach dem Netto wieder ab, weil sie nicht ausgezahlt
+ * werden. Teilmonate und die übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle
+ * selbst ab.
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
   const s = e.stammdaten;
@@ -242,14 +246,15 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   const entgelt = barlohn + sachbezugKfz;
   const sv = sozialversicherung(e.jahr, svEingabe(e, entgelt));
   if (!sv.ok) return sv;
-  const laufend = steuern(e, entgelt);
-  if ("ok" in laufend) return laufend;
-  const einmal = e.einmalzahlung ? rechneEinmalzahlung(e, e.einmalzahlung, lohnsteuerEingabe(e, entgelt)) : null;
-  if (einmal && "ok" in einmal) return einmal;
   const leistungen = rechneLeistungen(e);
   if ("ok" in leistungen) return leistungen;
+  const sachbezug = sachbezugLohnwert(leistungen.bestandteile);
+  const laufend = steuern(e, entgelt + sachbezug);
+  if ("ok" in laufend) return laufend;
+  const einmal = e.einmalzahlung ? rechneEinmalzahlung(e, e.einmalzahlung, lohnsteuerEingabe(e, entgelt + sachbezug)) : null;
+  if (einmal && "ok" in einmal) return einmal;
   const st = plus(laufend, einmal?.bestandteil.sonstigerBezug);
-  const brutto = entgelt + (einmal?.bestandteil.betrag ?? 0);
+  const brutto = entgelt + sachbezug + (einmal?.bestandteil.betrag ?? 0);
   const { ok: _, ...beitraege } = sv;
   const pauschal = s.art === "minijob";
   const netto = brutto - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
@@ -260,12 +265,9 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
     ...(einmal ? [einmal.bestandteil] : []),
     ...leistungen.bestandteile,
   ];
-  const auszahlung = netto + ausgezahlteLeistungen(bestandteile) + zuschuss - sachbezugKfz;
+  const auszahlung = netto + nachDemNetto(bestandteile) + zuschuss;
   if (auszahlung < 0) {
-    return fehler(
-      "nicht-unterstuetzt",
-      "Der Sachbezug für den Dienstwagen ist höher als das Netto; eine Abrechnung mit negativer Auszahlung ist nicht unterstützt.",
-    );
+    return fehler("nicht-unterstuetzt", "Der Sachbezug ist höher als das Netto; eine Abrechnung mit negativer Auszahlung ist nicht unterstützt.");
   }
   const vorlaeufig = pauschal ? null : lohnsteuerVorlaeufig(e.jahr);
   return {

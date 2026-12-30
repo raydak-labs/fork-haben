@@ -11,7 +11,7 @@ description: >-
 
 Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze-lohn.md#buchung-der-lohnabrechnung).
 
-Den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) bucht Haben als eigenen Personalaufwand und zugleich als Erlös mit Umsatzsteuer.
+Einen Sachbezug, vom [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) oder [eingetragen](buchhaltung-buchungssaetze-lohn.md#mit-eingetragenem-sachbezug), bucht Haben als eigenen Personalaufwand und zugleich als Erlös mit Umsatzsteuer.
 
 **Bezahlen** ordnest du im [Bankabgleich](bank-direkt-buchen.md) mit **Direkt buchen** zu:
 

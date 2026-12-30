@@ -43,7 +43,7 @@ describe.each(RICHTUNGEN)("Konten von %s nach %s", (von, nach) => {
   });
 
   it("Sachbezug im Lohn: Sachzuwendungen, Fahrtkosten und der Erlös aus der Fahrzeug-Gestellung (#2293)", () => {
-    for (const rolle of ["sachzuwendungen", "sachzuwendungenGgf", "fahrtkosten", "kfz", "kfzOhneUst"] as const) {
+    for (const rolle of ["sachzuwendungen", "sachzuwendungenGgf", "fahrtkosten", "kfz", "kfzOhneUst", "verrechnet"] as const) {
       expect(kontoImKontenrahmen(von, nach, LOHN_SACHBEZUG_KONTEN[von][rolle]), rolle).toBe(LOHN_SACHBEZUG_KONTEN[nach][rolle]);
     }
     // Der Erlös mit 19 % USt: SKR03 8611 ↔ SKR04 4947

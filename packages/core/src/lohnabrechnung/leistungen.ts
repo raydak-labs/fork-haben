@@ -1,5 +1,6 @@
 import { lohnkirchensteuer } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
+import { pruefeSachbezug, sachbezugAus, sachbezugBestandteil, sachbezugImBrutto } from "./sachbezug.ts";
 import type { Bestandteil, Leistung, LeistungEingabe, LohnabrechnungEingabe, LohnabrechnungErgebnis } from "./typen.ts";
 
 /*
@@ -45,10 +46,12 @@ export const ESSEN_MAHLZEITEN = 15;
 
 const NAMEN = { internet: "Internetzuschuss", erholung: "Erholungsbeihilfe", essen: "Essenszuschuss", gutschein: "Gutschein (Sachbezug)" } as const;
 
-const betragVon = (l: LeistungEingabe): Cents => (l.art === "essen" ? l.mahlzeiten * l.zuschuss : l.betrag);
+type PauschalOderFrei = Exclude<LeistungEingabe, { art: "sachbezug" }>;
+
+const betragVon = (l: PauschalOderFrei): Cents => (l.art === "essen" ? l.mahlzeiten * l.zuschuss : l.betrag);
 
 /** Bemessungsgrundlage der pauschalen Lohnsteuer; je Mahlzeit nie mehr als der Zuschuss */
-function pauschalVon(l: LeistungEingabe, jahr: number): Cents {
+function pauschalVon(l: PauschalOderFrei, jahr: number): Cents {
   if (l.art === "gutschein") return 0;
   if (l.art !== "essen") return l.betrag;
   return l.mahlzeiten * Math.min(l.zuschuss, Math.max(0, SACHBEZUGSWERT_ESSEN[jahr]! - l.eigenanteil));
@@ -75,6 +78,9 @@ export const istAusgezahlteLeistung = (b: Bestandteil): boolean => b.leistung !=
 export const ausgezahlteLeistungen = (bestandteile: readonly Bestandteil[]): Cents =>
   bestandteile.filter(istAusgezahlteLeistung).reduce((s, b) => s + b.betrag, 0);
 
+/** Was die Auszahlung vom Netto unterscheidet, ohne den Zuschuss zur Krankenversicherung */
+export const nachDemNetto = (bestandteile: readonly Bestandteil[]): Cents => ausgezahlteLeistungen(bestandteile) - sachbezugImBrutto(bestandteile);
+
 /** Bezüge, die mit § 40 Abs. 2 EStG pauschal besteuert sind */
 export const pauschalBesteuerteLeistungen = (bestandteile: readonly Bestandteil[]): Cents => summe(bestandteile, (l) => l.pauschal);
 
@@ -86,10 +92,14 @@ export const leistungVon = (bestandteile: readonly Bestandteil[], art: Leistung[
 
 /** Leistungen, die auch im nächsten Monat zu erwarten sind */
 export const wiederkehrendeLeistungen = (bestandteile: readonly Bestandteil[]): LeistungEingabe[] => {
-  return (["internet", "gutschein"] as const).flatMap((art) => {
-    const betrag = leistungVon(bestandteile, art);
-    return betrag > 0 ? [{ art, betrag }] : [];
-  });
+  const sachbezug = sachbezugAus(bestandteile);
+  return [
+    ...(["internet", "gutschein"] as const).flatMap((art) => {
+      const betrag = leistungVon(bestandteile, art);
+      return betrag > 0 ? [{ art, betrag }] : [];
+    }),
+    ...(sachbezug ? [{ art: "sachbezug" as const, ...sachbezug }] : []),
+  ];
 };
 
 const euro = (cents: Cents) => `${(cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
@@ -116,6 +126,7 @@ function pruefeEssen(jahr: number, l: Extract<LeistungEingabe, { art: "essen" }>
 }
 
 function pruefe(e: LohnabrechnungEingabe, l: LeistungEingabe): Fehler | null {
+  if (l.art === "sachbezug") return pruefeSachbezug(e, l);
   const name = NAMEN[l.art];
   if (e.stammdaten.art !== "ggf") return fehler("nicht-unterstuetzt", `${name} ist nur für Gesellschafter-Geschäftsführer unterstützt.`);
   if (l.art === "essen") return pruefeEssen(e.jahr, l);
@@ -149,7 +160,7 @@ function pruefe(e: LohnabrechnungEingabe, l: LeistungEingabe): Fehler | null {
 }
 
 /** Bestandteil der Abrechnung mit der pauschalen Steuer des Arbeitgebers */
-function bestandteil(l: LeistungEingabe, { jahr, stammdaten, bundesland }: LohnabrechnungEingabe): Bestandteil & { leistung: Leistung } {
+function bestandteil(l: PauschalOderFrei, { jahr, stammdaten, bundesland }: LohnabrechnungEingabe): Bestandteil & { leistung: Leistung } {
   const pauschal = pauschalVon(l, jahr);
   const lohnsteuer = Math.floor((pauschal * 25) / 100);
   const kirchensteuer = stammdaten.konfession ? lohnkirchensteuer(lohnsteuer, bundesland) : 0;
@@ -177,5 +188,5 @@ export function rechneLeistungen(e: LohnabrechnungEingabe): Fehler | { bestandte
   if (new Set(leistungen.map((l) => l.art)).size !== leistungen.length) return fehler("ungueltig", "Jede Leistung gibt es in einer Abrechnung nur einmal.");
   const beanstandet = leistungen.map((l) => pruefe(e, l)).find((f) => f !== null);
   if (beanstandet) return beanstandet;
-  return { bestandteile: leistungen.map((l) => bestandteil(l, e)) };
+  return { bestandteile: leistungen.map((l) => (l.art === "sachbezug" ? sachbezugBestandteil(l) : bestandteil(l, e))) };
 }

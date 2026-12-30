@@ -8,6 +8,7 @@ import {
   laufendesEntgelt,
   parseEuro,
   pauschaleSteuerGesamt,
+  sachbezugAus,
   sachbezugKfzAus,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
@@ -54,19 +55,22 @@ function versteuerung(b: Bestandteil): string {
 }
 
 function Betraege({ p }: { p: Abrechnung }) {
-  const sachbezug = sachbezugKfzAus(p.bestandteile);
+  const dienstwagen = sachbezugKfzAus(p.bestandteile);
   const einmalig = p.bestandteile.filter((b) => b.sonstigerBezug);
   const leistungen = p.bestandteile.filter((b) => b.leistung);
+  const sachbezug = sachbezugAus(p.bestandteile);
   const zeilen: [string, number][] = [
     ["Brutto", p.brutto],
     ...einmalig.map((b): [string, number] => [`davon ${b.bezeichnung}`, b.betrag]),
+    ...(sachbezug ? [[`davon ${sachbezug.bezeichnung} (Sachbezug)`, sachbezug.lohnwert] satisfies [string, number]] : []),
     ["Lohnsteuer", -p.lohnsteuer],
     ["Solidaritätszuschlag", -p.soli],
     ["Kirchensteuer", -p.kirchensteuer],
     ["Sozialversicherung (Anteil Beschäftigte)", -p.svArbeitnehmer],
     ["Netto", p.netto],
     ...leistungen.map((b): [string, number] => [`${b.bezeichnung}, ${versteuerung(b)}`, b.betrag]),
-    ...(sachbezug > 0 ? ([["Sachbezug Dienstwagen (im Brutto enthalten, nicht ausgezahlt)", -sachbezug]] as [string, number][]) : []),
+    ...(dienstwagen > 0 ? ([["Sachbezug Dienstwagen (im Brutto enthalten, nicht ausgezahlt)", -dienstwagen]] as [string, number][]) : []),
+    ...(sachbezug ? [[`${sachbezug.bezeichnung}, schon erhalten`, -sachbezug.lohnwert] satisfies [string, number]] : []),
     ["Auszahlung", p.auszahlung],
     ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber + pauschaleSteuerGesamt(p.bestandteile)],
   ];

@@ -1,6 +1,5 @@
 import { lohnkirchensteuer, lohnsteuerSonstigerBezug, type LohnsteuerEingabe } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
-import { sachbezugKfzAus } from "./dienstwagen.ts";
 import type { Bestandteil, Einmalzahlung, LohnabrechnungEingabe, LohnabrechnungErgebnis, SonstigerBezug } from "./typen.ts";
 
 /*
@@ -56,7 +55,7 @@ export function voraussichtlicherJahresarbeitslohn(e: JahresarbeitslohnEingabe):
     if (!a) return e.monatsgehalt + e.sachbezugIm(monat);
     // Pauschal besteuerter Lohn aus einem Minijob davor bleibt außer Ansatz (§ 40a Abs. 5, § 40 Abs. 3 Satz 3 EStG)
     const steuerpflichtig = a.bestandteile.filter((b) => b.steuerpflichtig);
-    return laufendesEntgelt(steuerpflichtig) + sachbezugKfzAus(steuerpflichtig) + (monat < e.monat ? sonstigeBezuege(steuerpflichtig) : 0);
+    return summe(steuerpflichtig.filter((b) => b.laufend && b.gesamtbrutto)) + (monat < e.monat ? sonstigeBezuege(steuerpflichtig) : 0);
   };
   return {
     betrag: e.beschaeftigt.reduce((s, monat) => s + lohn(monat), 0),
