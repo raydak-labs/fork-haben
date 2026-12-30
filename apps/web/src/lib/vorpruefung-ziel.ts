@@ -1,4 +1,4 @@
-import { addDays, lastMonthOfPeriod, periodRange, type VatPeriod } from "@haben/core";
+import { addDays, periodRange, type VatPeriod } from "@haben/core";
 import type { PreflightIssue } from "../server/modules/umsatzsteuer/index.ts";
 
 /* Hinweise der Vorprüfung (#4061): wohin sie führen, für Voranmeldung, Monatsansicht und KI-Werkzeuge gleich */
@@ -9,8 +9,7 @@ export type VorpruefungZiel =
   | { to: "/rechnungen"; search: { status: "entwurf"; von: string; bis: string } }
   | { to: "/konten/$konto"; params: { konto: string }; search: { von: string; bis: string } }
   | { to: "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten"; search?: undefined }
-  | { to: "/lohn"; search: { jahr: number; monat: number } }
-  | { to: "/buchungen"; search?: { jahr: number; monat: number } | undefined };
+  | { to: "/buchungen" | "/lohn"; search?: { jahr: number; monat: number } | undefined };
 
 export const VORPRUEFUNG_ZIEL_NAME: Record<PreflightIssue["link"], string> = {
   "/bank": "Zur Bank",
@@ -38,11 +37,8 @@ export function vorpruefungZiel(issue: PreflightIssue, period: VatPeriod): Vorpr
     case "/konten":
       return issue.sachkonto ? { to: "/konten/$konto", params: { konto: issue.sachkonto }, search: zeitraum } : { to: "/konten" };
     case "/buchungen":
-      return issue.buchungsmonat ? { to: "/buchungen", search: { jahr: issue.buchungsmonat.year, monat: issue.buchungsmonat.month } } : { to: "/buchungen" };
-    case "/lohn": {
-      const { year, month } = lastMonthOfPeriod(period);
-      return { to: "/lohn", search: { jahr: year, monat: month } };
-    }
+    case "/lohn":
+      return issue.buchungsmonat ? { to: issue.link, search: { jahr: issue.buchungsmonat.year, monat: issue.buchungsmonat.month } } : { to: issue.link };
     default:
       return { to: issue.link };
   }

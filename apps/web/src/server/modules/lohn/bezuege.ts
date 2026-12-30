@@ -18,7 +18,7 @@ import {
   voraussichtlicherJahresarbeitslohn,
   wiederkehrendeLeistungen,
 } from "@haben/core";
-import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { Employee } from "./employees.ts";
@@ -246,13 +246,14 @@ export function mitUebernommenen<R extends LohnabrechnungErgebnis>(
   };
 }
 
-/** Offene Entwürfe im Zeitraum, deren Sachbezug beim Festschreiben Umsatzsteuer in die Voranmeldung bringt */
-export async function entwuerfeMitUmsatzsteuer({ von, bis }: { von: string; bis: string }): Promise<number> {
+/** Monate der offenen Entwürfe im Zeitraum, deren Sachbezug beim Festschreiben Umsatzsteuer in die Voranmeldung bringt, der früheste zuerst */
+export async function entwuerfeMitUmsatzsteuer({ von, bis }: { von: string; bis: string }): Promise<{ year: number; month: number }[]> {
   const p = schema.payslips;
   const letzterTag = sql`(make_date(${p.year}, ${p.month}, 1) + interval '1 month - 1 day')::date`;
   const rows = await db
-    .select({ bestandteile: p.bestandteile })
+    .select({ year: p.year, month: p.month, bestandteile: p.bestandteile })
     .from(p)
-    .where(and(isNull(p.lockedAt), ohneAlteEntwuerfe(), sql`${letzterTag} between ${von} and ${bis}`));
-  return rows.filter((r) => sachbezugUmsatz(r.bestandteile) > 0).length;
+    .where(and(isNull(p.lockedAt), ohneAlteEntwuerfe(), sql`${letzterTag} between ${von} and ${bis}`))
+    .orderBy(asc(p.year), asc(p.month));
+  return rows.filter((r) => sachbezugUmsatz(r.bestandteile) > 0).map(({ year, month }) => ({ year, month }));
 }

@@ -81,9 +81,11 @@ async function faelligeVorlagenHinweise(zeitraum: Zeitraum, heute: string): Prom
 }
 
 async function lohnentwuerfeHinweis(zeitraum: Zeitraum): Promise<PreflightIssue[]> {
-  const n = await entwuerfeMitUmsatzsteuer(zeitraum);
+  const monate = await entwuerfeMitUmsatzsteuer(zeitraum);
+  if (!monate[0]) return [];
+  const n = monate.length;
   const text = `${n} ${n === 1 ? "Lohnabrechnung" : "Lohnabrechnungen"} mit umsatzsteuerpflichtigem Sachbezug noch nicht festgeschrieben.`;
-  return n > 0 ? [{ tone: "warn", text, link: "/lohn" }] : [];
+  return [{ tone: "warn", text, link: "/lohn", buchungsmonat: monate[0] }];
 }
 
 interface Angaben {
