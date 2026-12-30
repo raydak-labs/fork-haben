@@ -101,6 +101,12 @@ async function berechneMitBezuegen(tx: Tx, e: Employee, m: Lohnmonat, land: Bund
   return r.ok ? { ...r, hinweise: [...r.hinweise, ...hinweise] } : r;
 }
 
+/** Rechnet einen Monat ohne Abrechnung mit dem, was sein Entwurf aus der vorigen übernimmt, ohne zu speichern */
+export async function berechneMitUebernommenen(q: Db | Tx, e: Employee, year: number, month: number, land: Bundesland, mehr: Pick<Zusatz, "zahltag"> = {}) {
+  const uebernommen = await uebernommeneLeistungen(q, e.id, year, month);
+  return mitUebernommenen(uebernommen, (leistungen) => berechne(e, year, month, land, { ...mehr, leistungen }));
+}
+
 const gehaltImMonat = (e: Employee, year: number, month: number) => (istNachAustritt(e.austritt, year, month) ? 0 : e.monatsgehalt);
 
 /** Spalten einer Abrechnung aus dem Ergebnis der Rechnung */
@@ -235,8 +241,7 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
     for (const e of employees) {
       const { aktiv, offenStorniert } = stand(payslips.filter((p) => p.employeeId === e.id));
       if (aktiv) continue;
-      const uebernommen = await uebernommeneLeistungen(tx, e.id, year, month);
-      const { ergebnis: r, hinweise } = mitUebernommenen(uebernommen, (leistungen) => berechne(e, year, month, land, { zahltag, leistungen }));
+      const { ergebnis: r, hinweise } = await berechneMitUebernommenen(tx, e, year, month, land, { zahltag });
       if (!r.ok) {
         fehler.push({ name: `${e.vorname} ${e.nachname}`, meldung: r.meldung });
         continue;

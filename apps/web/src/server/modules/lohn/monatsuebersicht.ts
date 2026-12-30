@@ -4,7 +4,7 @@ import { db, schema } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { gebuchteAbrechnungen } from "./buchung.ts";
 import { fehlendeAngaben } from "./employees.ts";
-import { berechne, beschaeftigteImMonat, payslipsImMonat, stand, veraltet } from "./payroll.ts";
+import { berechneMitUebernommenen, beschaeftigteImMonat, payslipsImMonat, stand, veraltet } from "./payroll.ts";
 
 /**
  * Übersicht eines Monats: je beschäftigtem Mitarbeiter (und jedem mit Abrechnung im Monat) die Abrechnungen, und wo
@@ -35,34 +35,36 @@ export async function monatsuebersicht(year: number, month: number) {
           .where(inArray(schema.employees.id, [...ids]))
       : employees;
   const gebucht = await gebuchteAbrechnungen(payslips.map((p) => p.id));
-  const zeilen = alle
-    .sort((a, b) => a.personalnummer - b.personalnummer)
-    .map((e) => {
-      const eigene = payslips.filter((p) => p.employeeId === e.id);
-      const { aktiv } = stand(eigene);
-      const vorschau =
-        aktiv || e.art === "beschaeftigt" || istNachAustritt(e.austritt, year, month)
-          ? null
-          : company.bundesland
-            ? berechne(e, year, month, company.bundesland)
-            : null;
-      return {
-        employee: { id: e.id, personalnummer: e.personalnummer, name: `${e.vorname} ${e.nachname}`, art: e.art },
-        hatAktiveAbrechnung: Boolean(aktiv),
-        payslips: eigene.map((p) => ({
-          ...p,
-          pdf: undefined,
-          fehlend: p.stufe === "C" ? [] : fehlendeAngaben(p.mitarbeiter),
-          veraltet: p.stufe !== "C" && !p.lockedAt && veraltet(p, e),
-          gebucht: gebucht.has(p.id),
-        })),
-        vorschau:
-          vorschau &&
-          (vorschau.ok
-            ? { ok: true as const, netto: vorschau.netto, brutto: vorschau.brutto, auszahlung: vorschau.auszahlung }
-            : { ok: false as const, grund: vorschau.grund, meldung: vorschau.meldung }),
-      };
-    });
+  const zeilen = await Promise.all(
+    alle
+      .sort((a, b) => a.personalnummer - b.personalnummer)
+      .map(async (e) => {
+        const eigene = payslips.filter((p) => p.employeeId === e.id);
+        const { aktiv } = stand(eigene);
+        const vorschau =
+          aktiv || e.art === "beschaeftigt" || istNachAustritt(e.austritt, year, month)
+            ? null
+            : company.bundesland
+              ? (await berechneMitUebernommenen(db, e, year, month, company.bundesland)).ergebnis
+              : null;
+        return {
+          employee: { id: e.id, personalnummer: e.personalnummer, name: `${e.vorname} ${e.nachname}`, art: e.art },
+          hatAktiveAbrechnung: Boolean(aktiv),
+          payslips: eigene.map((p) => ({
+            ...p,
+            pdf: undefined,
+            fehlend: p.stufe === "C" ? [] : fehlendeAngaben(p.mitarbeiter),
+            veraltet: p.stufe !== "C" && !p.lockedAt && veraltet(p, e),
+            gebucht: gebucht.has(p.id),
+          })),
+          vorschau:
+            vorschau &&
+            (vorschau.ok
+              ? { ok: true as const, netto: vorschau.netto, brutto: vorschau.brutto, auszahlung: vorschau.auszahlung }
+              : { ok: false as const, grund: vorschau.grund, meldung: vorschau.meldung }),
+        };
+      }),
+  );
   // Können nur noch eine Einmalzahlung bekommen
   const ohneAbrechnung = ausgeschieden
     .filter((e) => !zeilen.some((z) => z.employee.id === e.id && z.hatAktiveAbrechnung))
