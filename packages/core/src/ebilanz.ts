@@ -160,7 +160,7 @@ function lohnKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
     [s.kfzOhneUst, [kfz]],
     [k.gehaelter, [`${STAFF}.salaries.misc`]],
     [k.ggf, [`${STAFF}.salaries.managerPartner`]],
-    [LOHN_BESTANDTEIL_KONTEN[kontenrahmen].tantieme, [`${STAFF}.salaries.managerPartner`]],
+    ...Object.values(LOHN_BESTANDTEIL_KONTEN[kontenrahmen]).map((konto): [string, EbilanzZiel] => [konto, [`${STAFF}.salaries.managerPartner`]]),
     [k.minijob, [`${STAFF}.salaries.minijobs`]],
     [k.minijobPauschsteuer, [`${STAFF}.salaries.minijobs`]],
     [k.sozial, [sozial]],

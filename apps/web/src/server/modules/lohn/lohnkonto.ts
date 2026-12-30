@@ -3,6 +3,7 @@ import {
   KONFESSIONEN,
   lohnkonto,
   lohnkontoCsv,
+  pauschaleSteuer,
   sachbezugKfzAus,
   sonstigeBezuege,
   type Lohnkonto,
@@ -48,6 +49,7 @@ function sozialversicherung(m: PayslipMitarbeiter): string {
 type Abrechnung = Awaited<ReturnType<typeof abrechnungenDesJahres>>[number];
 
 function zeilen(a: Abrechnung): LohnkontoZeile[] {
+  const pauschal = pauschaleSteuer(a.bestandteile);
   const zeile: LohnkontoZeile = {
     zahltag: a.zahltag,
     monat: a.month,
@@ -62,7 +64,7 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
     lohnsteuer: a.lohnsteuer,
     soli: a.soli,
     kirchensteuer: a.kirchensteuer,
-    pauschsteuer: a.pauschsteuer,
+    pauschsteuer: a.pauschsteuer + pauschal.lohnsteuer + pauschal.soli,
     svArbeitnehmer: a.svArbeitnehmer,
     // `svArbeitgeber` der Abrechnung enthält die Pauschsteuer; sie hat im Lohnkonto ihre eigene Spalte
     svArbeitgeber: a.svArbeitgeber - a.pauschsteuer,

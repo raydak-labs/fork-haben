@@ -109,6 +109,22 @@ describe("Kennzahlen", () => {
     });
   });
 
+  it("pauschale Lohnsteuer steht in Kz 41, ihr Soli in Kz 49, beides im Gesamtbetrag", () => {
+    const r = lstaKennzahlen({ zeitraum: november, bundesland: "BY", abrechnungen: [{ ...ggf(), pauschal: { lohnsteuer: 51_50, soli: 2_82 } }] });
+    const ohne = lstaKennzahlen({ zeitraum: november, bundesland: "BY", abrechnungen: [ggf()] });
+    if (!r.ok || !ohne.ok) throw new Error("keine Kennzahlen");
+    expect(r.kennzahlen).toEqual({
+      ...ohne.kennzahlen,
+      kz41: { vorjahr: 0, lfdJahr: 51_50, folgejahr: 0 },
+      kz49: { vorjahr: 0, lfdJahr: 2_82, folgejahr: 0 },
+      kz48: 1_289_33 + 51_50,
+      kz83: 1_405_36 + 54_32,
+    });
+    expect(lstaKennzahlenGleich(r.kennzahlen, ohne.kennzahlen)).toBe(false);
+    // Früher gespeicherte Anmeldungen haben kein Kz 41
+    expect(lstaKennzahlenGleich(ohne.kennzahlen, { ...ohne.kennzahlen, kz41: { vorjahr: 0, lfdJahr: 0, folgejahr: 0 } })).toBe(true);
+  });
+
   it("lt und rf sind evangelisch (Kz 61), rk Kz 62, ak Kz 63", () => {
     const r = lstaKennzahlen({
       zeitraum: november,

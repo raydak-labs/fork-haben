@@ -95,6 +95,14 @@ export interface Einmalzahlung {
   geschaetzt: boolean;
 }
 
+/** Leistungen neben dem Gehalt, die der Arbeitgeber pauschal versteuert (leistungen.ts) */
+export type LeistungEingabe =
+  | { art: "internet"; betrag: Cents }
+  /** `bisher`: im Kalenderjahr schon abgerechnet, für den Höchstbetrag */
+  | { art: "erholung"; betrag: Cents; bisher: Cents };
+
+export type LeistungArt = LeistungEingabe["art"];
+
 export interface LohnabrechnungEingabe {
   jahr: number;
   /** 1 bis 12 */
@@ -109,6 +117,7 @@ export interface LohnabrechnungEingabe {
   /** Tag der Lohnzahlung, JJJJ-MM-TT; nur für Bezüge nötig, die in das Jahr der Zahlung gehören */
   zahltag?: string;
   einmalzahlung?: Einmalzahlung;
+  leistungen?: readonly LeistungEingabe[];
 }
 
 /** Steuer auf eine Einmalzahlung; in `lohnsteuer`, `soli` und `kirchensteuer` der Abrechnung enthalten */
@@ -121,6 +130,15 @@ export interface SonstigerBezug {
   kirchensteuer: Cents;
 }
 
+/** Eine Leistung mit der Steuer, die der Arbeitgeber dafür trägt; sie steckt in keiner Steuerspalte der Abrechnung */
+export interface Leistung {
+  art: LeistungArt;
+  /** Bemessungsgrundlage der pauschalen Lohnsteuer */
+  pauschal: Cents;
+  lohnsteuer: Cents;
+  soli: Cents;
+}
+
 /**
  * Ein Bestandteil des Entgelts mit den Angaben nach § 1 Abs. 2 Nr. 1 EBV: ob er sich auf den steuerpflichtigen
  * Arbeitslohn, das Sozialversicherungsbrutto und das Gesamtbrutto auswirkt und ob er laufend oder einmalig ist
@@ -130,7 +148,7 @@ export interface Bestandteil {
   betrag: Cents;
   laufend: boolean;
   steuerpflichtig: boolean;
-  /** Pauschal besteuert nach § 40a Abs. 2 EStG (Minijob) */
+  /** Pauschal besteuert nach § 40a Abs. 2 EStG (Minijob) oder § 40 Abs. 2 EStG (`leistung`) */
   pauschalBesteuert: boolean;
   svPflichtig: boolean;
   gesamtbrutto: boolean;
@@ -141,6 +159,8 @@ export interface Bestandteil {
   sachbezug?: "kfz";
   /** Nur an einer Einmalzahlung */
   sonstigerBezug?: SonstigerBezug;
+  /** Nur an einer Leistung neben dem Gehalt */
+  leistung?: Leistung;
 }
 
 export interface Lohnabrechnung {
@@ -152,7 +172,7 @@ export interface Lohnabrechnung {
   steuerBrutto: Cents;
   /** Sozialversicherungsbruttoentgelt */
   svBrutto: Cents;
-  /** Pauschal besteuerte Bezüge nach § 40a Abs. 2 EStG */
+  /** Pauschal besteuerte Bezüge nach § 40a Abs. 2 EStG (Minijob) oder § 40 Abs. 2 EStG (Leistungen) */
   pauschalBrutto: Cents;
   /** Sachbezug Dienstwagen: im Gesamtbrutto und im steuerpflichtigen Arbeitslohn enthalten, aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV) */
   sachbezugKfz: Cents;
@@ -162,7 +182,7 @@ export interface Lohnabrechnung {
   sv: SvBeitraege;
   /** Gesamtbrutto abzüglich Steuern und Anteile des Beschäftigten zur Sozialversicherung (§ 1 Abs. 2 Nr. 4 EBV) */
   netto: Cents;
-  /** Netto zuzüglich Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des Sachbezugs Dienstwagen (§ 1 Abs. 2 Nr. 5 bis 7 EBV) */
+  /** Netto zuzüglich Leistungen neben dem Gehalt und Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des Sachbezugs Dienstwagen (§ 1 Abs. 2 Nr. 5 bis 7 EBV) */
   auszahlung: Cents;
   /** Steuer- und Sozialversicherungstage im Abrechnungszeitraum (§ 1 Abs. 1 Nr. 6 EBV) */
   steuertage: number;

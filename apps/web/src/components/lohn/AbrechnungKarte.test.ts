@@ -47,23 +47,26 @@ const EINMAL = {
   sonstigerBezug: { art: "tantieme", jahresarbeitslohn: 3600000, geschaetzt: false, lohnsteuer: 0, soli: 0, kirchensteuer: 0 },
 } as unknown as Bestandteil;
 
-describe("Einmalzahlung im Formular", () => {
+describe("Bezüge im Formular", () => {
   it("liest die Felder und stellt sie aus der Abrechnung wieder her", () => {
     const w = bezuegeWerte([...entwurf.bestandteile, EINMAL]);
     expect(leseBezuege(w)).toEqual({
       ok: true,
-      bezuege: { einmalzahlung: { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 2000000, jahresarbeitslohn: 3600000 } },
+      bezuege: { einmalzahlung: { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 2000000, jahresarbeitslohn: 3600000 }, leistungen: [] },
     });
     expect(leseBezuege({ ...w, einmalBezeichnung: " ", jahresarbeitslohn: "" })).toMatchObject({
       bezuege: { einmalzahlung: { bezeichnung: "Tantieme", jahresarbeitslohn: null } },
     });
-    expect(leseBezuege(bezuegeWerte(entwurf.bestandteile))).toEqual({ ok: true, bezuege: { einmalzahlung: null } });
+    expect(leseBezuege(bezuegeWerte(entwurf.bestandteile))).toEqual({ ok: true, bezuege: { einmalzahlung: null, leistungen: [] } });
+    const internet = { bezeichnung: "Internetzuschuss", betrag: 5000, leistung: { art: "internet" } } as unknown as Bestandteil;
+    expect(leseBezuege(bezuegeWerte([...entwurf.bestandteile, internet]))).toMatchObject({ bezuege: { leistungen: [{ art: "internet", betrag: 5000 }] } });
   });
 
   it.each([
     ["Betrag", { einmalBetrag: "viel" }, /Betrag der Einmalzahlung/],
     ["negativer Betrag", { einmalBetrag: "-5" }, /Betrag der Einmalzahlung/],
     ["Jahresarbeitslohn", { jahresarbeitslohn: "x" }, /Jahresarbeitslohn/],
+    ["Internetzuschuss", { internet: "x" }, /Internetzuschuss/],
   ])("%s nicht lesbar: Meldung statt Senden", (_, mehr, meldung) => {
     expect(leseBezuege({ ...bezuegeWerte([EINMAL]), ...mehr })).toEqual({ ok: false, meldung: expect.stringMatching(meldung) });
   });

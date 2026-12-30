@@ -118,6 +118,20 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(data.hinweis).toContain(`Voraussichtlicher Jahresarbeitslohn ohne die Einmalzahlung: ${formatEuro(72_000_00)}`);
   });
 
+  it("Leistungen neben dem Gehalt stehen nach dem Netto, ihre Steuer beim Arbeitgeber", () => {
+    const stammdaten = { ...GGF, konfession: null };
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten, geburtsdatum: "1980-04-12", bundesland: "HB", leistungen: [{ art: "internet", betrag: 50_00 }] });
+    if (!r.ok) throw new Error(r.meldung);
+    const data = lohnabrechnungPdfData(dokument(stammdaten, { bestandteile: r.bestandteile, betraege: { ...r, zuschuss: 0, sachbezug: 0 } }));
+    expect(data.leistungen).toEqual([{ label: "Internetzuschuss", value: formatEuro(50_00) }]);
+    expect(data.bezuege[1]).toMatchObject({ steuer: "pauschal", sv: "nein", gesamt: "nein" });
+    expect(data.brutto).toContainEqual({ label: "Pauschal besteuerte Bezüge (§ 40 Abs. 2 EStG)", value: formatEuro(50_00) });
+    expect(data.arbeitgeber).toEqual([
+      { label: "Pauschale Lohnsteuer (§ 40 Abs. 2 EStG)", value: formatEuro(12_50) },
+      { label: "Solidaritätszuschlag darauf", value: formatEuro(68) },
+    ]);
+  });
+
   it("Minijob: pauschal besteuert, Abzug nur der RV-Anteil, Abgaben des Arbeitgebers zur Information", () => {
     const data = lohnabrechnungPdfData(
       dokument({ ...GGF, art: "minijob", monatsgehalt: 603_00, konfession: null, kv: { art: "gesetzlich", zusatzbeitrag: 0 } }),

@@ -1,6 +1,6 @@
 import type { LstaKennzahlen } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { buildLStAXml, lstaAusfuellliste, type LStAInput } from "./lsta.ts";
+import { buildLStAXml, lstaAusfuellliste, type LStAInput, nurMeinElster } from "./lsta.ts";
 import { datenartVersionFromXml } from "./xml.ts";
 
 const null3 = { vorjahr: 0, lfdJahr: 0, folgejahr: 0 };
@@ -106,6 +106,21 @@ describe("Lohnsteuer-Anmeldung", () => {
       eingabe: "1289,33",
     });
     expect(liste.felder.at(-1)).toEqual({ kennung: "Kz86", bezeichnung: "Zahl der Arbeitnehmer (Kz 86)", eingabe: "1" });
+  });
+});
+
+describe("pauschale Lohnsteuer (Kz 41)", () => {
+  const kennzahlen: LstaKennzahlen = { ...GGF_NOVEMBER, kz41: { vorjahr: 0, lfdJahr: 12_50, folgejahr: 0 }, kz48: 1_301_83, kz83: 1_404_97 };
+
+  it("steht in der Ausfüllliste nach Kz 42", () => {
+    const { felder } = lstaAusfuellliste({ ...basis, kennzahlen });
+    expect(felder.map((f) => f.kennung).slice(0, 5)).toEqual(["Kz42_lfdJahr", "Kz42", "Kz41_lfdJahr", "Kz41", "Kz48"]);
+    expect(felder[3]).toEqual({ kennung: "Kz41", bezeichnung: "Summe der pauschalen Lohnsteuer (ohne § 37b EStG) (Kz 41)", eingabe: "12,50" });
+  });
+
+  it("geht nicht über ERiC, solange der Platz im Schema nicht geprüft ist", () => {
+    expect(() => buildLStAXml({ ...basis, kennzahlen })).toThrow("Mein ELSTER");
+    expect([nurMeinElster(kennzahlen), nurMeinElster(GGF_NOVEMBER)]).toEqual([true, false]);
   });
 });
 

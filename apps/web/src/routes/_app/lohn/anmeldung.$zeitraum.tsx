@@ -148,6 +148,7 @@ function KennzahlenTable({ kennzahlen: k, caption }: { kennzahlen: LstaKennzahle
   };
   const zeilen: Zeile[] = [
     { kz: "42", bezeichnung: "Summe der einzubehaltenden Lohnsteuer", teile: k.kz42, wert: formatEuro(summeJahresteile(k.kz42)) },
+    ...(k.kz41 ? [{ kz: "41", bezeichnung: "Summe der pauschalen Lohnsteuer", teile: k.kz41, wert: formatEuro(summeJahresteile(k.kz41)) }] : []),
     { kz: "48", bezeichnung: "Verbleiben", teile: null, wert: formatEuro(k.kz48) },
     { kz: "49", bezeichnung: "Solidaritätszuschlag", teile: k.kz49, wert: formatEuro(summeJahresteile(k.kz49)) },
     ...kirche("61", "Evangelische Kirchensteuer"),
@@ -218,6 +219,9 @@ function Abrechnungen({ data }: { data: Data }) {
                 <div className="small muted">
                   {monatsname(a.year, a.month)} · {BESCHAEFTIGUNGSARTEN[a.art]}
                   {a.pauschsteuer > 0 ? ` · Pauschsteuer ${formatEuro(a.pauschsteuer)} an die Minijob-Zentrale` : ""}
+                  {a.pauschal.lohnsteuer > 0
+                    ? ` · dazu pauschal ${formatEuro(a.pauschal.lohnsteuer)} Lohnsteuer und ${formatEuro(a.pauschal.soli)} Soli auf Leistungen neben dem Gehalt`
+                    : ""}
                 </div>
               </td>
               <td className="num">{formatEuro(a.lohnsteuer)}</td>
@@ -314,7 +318,10 @@ function Senden({ data }: { data: Data }) {
         <ElsterSubmit
           setup={data}
           title={naechste.berichtigt ? "Berichtigte Anmeldung senden" : "Anmeldung an das Finanzamt"}
-          ready={!fehler}
+          ready={!fehler && !data.nurMeinElster}
+          sperrgrund={
+            data.nurMeinElster ? "Pauschale Lohnsteuer (Kz 41) übermittelt Haben noch nicht. Gib diese Anmeldung mit der Liste unten in Mein ELSTER ab." : null
+          }
           busy={action.busy}
           notice={action.notice}
           lockedHint={data.unklar ? ERST_KLAEREN : data.abgelaufen ? undefined : "Echt senden geht erst nach Ablauf des Zeitraums."}
@@ -337,8 +344,8 @@ function Senden({ data }: { data: Data }) {
             In Mein ELSTER eintragen
           </h2>
           <p className="small muted" style={{ margin: 0 }}>
-            Ohne eigene Hersteller-ID gibst du in Mein ELSTER ab: Formular „Lohnsteuer-Anmeldung {data.zeitraum.year}“, Zeitraum {data.ausfuellliste.zeitraum},
-            dann diese Werte. Prüfen und absenden machst du dort; Haben erfährt davon nichts.
+            {data.nurMeinElster ? "Diese Anmeldung" : "Ohne eigene Hersteller-ID"} gibst du in Mein ELSTER ab: Formular „Lohnsteuer-Anmeldung{" "}
+            {data.zeitraum.year}“, Zeitraum {data.ausfuellliste.zeitraum}, dann diese Werte. Prüfen und absenden machst du dort; Haben erfährt davon nichts.
           </p>
           <table>
             <caption className="visually-hidden">Ausfüllliste für Mein ELSTER</caption>
