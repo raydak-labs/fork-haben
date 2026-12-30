@@ -79,7 +79,8 @@ export function leseBezuege(w: BezuegeWerte): Gelesen<{ bezuege: Bezuege }> {
 }
 
 function leseEssen(w: BezuegeWerte): Gelesen<{ leistung: NonNullable<Bezuege["leistungen"]> }> {
-  if (!w.mahlzeiten.trim() && !w.essenZuschuss.trim()) return { ok: true, leistung: [] };
+  // Ohne Mahlzeiten sind die beiden anderen Felder ausgeblendet; was dort noch steht, zählt nicht
+  if (!w.mahlzeiten.trim()) return { ok: true, leistung: [] };
   if (!/^\d{1,2}$/.test(w.mahlzeiten.trim()) || Number(w.mahlzeiten) === 0)
     return { ok: false, meldung: "Trag die Zahl der bezuschussten Mahlzeiten ein, etwa 15." };
   const zuschuss = parseEuro(w.essenZuschuss);

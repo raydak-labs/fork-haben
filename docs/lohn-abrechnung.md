@@ -53,7 +53,8 @@ Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Ka
 
 - Eine pauschal versteuerte Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
 - Der Internetzuschuss muss zusätzlich zum ohnehin geschuldeten Arbeitslohn kommen, eine Umwandlung von Gehalt geht nicht.
-- Internetzuschuss und Gutschein übernimmt der nächste Entwurf, die anderen Leistungen nicht.
+- Internetzuschuss und Gutschein übernimmt der nächste Entwurf, die anderen Leistungen nicht. Gehen sie nach einer Änderung der Stammdaten nicht mehr, fallen sie mit einem Hinweis weg.
+- Trag den Essenszuschuss nur ein, wenn du ihn mit dem Gehalt auszahlst. Läuft er über einen Anbieter mit eigener Rechnung, wäre er sonst doppelt gebucht und ausgezahlt.
 - Vom **Essenszuschuss** ist nur der Sachbezugswert abzüglich deines Eigenanteils zu versteuern, der Rest ist steuerfrei. Beispiel 2026: 15 Mahlzeiten mit 7,67 € Zuschuss und 3,00 € Eigenanteil sind 115,05 €. Davon versteuert die Firma 15 × 1,57 € = 23,55 € mit 5,88 € Lohnsteuer und 0,32 € Soli.
 - Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
 - Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41. Eine Anmeldung damit gibst du in Mein ELSTER ab.

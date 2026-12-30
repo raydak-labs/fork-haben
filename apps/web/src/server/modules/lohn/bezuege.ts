@@ -9,12 +9,13 @@ import {
   type LeistungEingabe,
   leistungVon,
   type LohnabrechnungEingabe,
+  type LohnabrechnungErgebnis,
   monatsgrenzen,
   monatsname,
   voraussichtlicherJahresarbeitslohn,
   wiederkehrendeLeistungen,
 } from "@haben/core";
-import { and, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type Tx } from "../../db/index.ts";
 import type { Employee } from "./employees.ts";
@@ -77,22 +78,33 @@ export interface Lohnmonat {
   zahltag: string;
 }
 
+/** Für Auswertungen zählen frühere Abrechnungen der Stufe C erst ab der Festschreibung. */
+export function ohneAlteEntwuerfe() {
+  const p = schema.payslips;
+  return or(isNotNull(p.lockedAt), ne(p.stufe, "C"));
+}
+
 async function andereAbrechnungen(tx: Tx, employeeId: string, m: Lohnmonat) {
   const p = schema.payslips;
   return tx
     .select({ monat: p.month, bestandteile: p.bestandteile })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
-    .where(and(eq(p.employeeId, employeeId), eq(p.year, m.year), ne(p.id, m.id), isNull(schema.payslipCancellations.id)));
+    .where(and(eq(p.employeeId, employeeId), eq(p.year, m.year), ne(p.id, m.id), isNull(schema.payslipCancellations.id), ohneAlteEntwuerfe()));
 }
 
-/** Monate des Jahres, in denen der Mitarbeiter beschäftigt ist, auch nur für einen Teil */
-function beschaeftigt(e: Employee, year: number): number[] {
-  return Array.from({ length: 12 }, (_, i) => i + 1).filter((monat) => {
+/** Monate des Jahres mit Lohn: beschäftigt, auch nur für einen Teil (`teilweise`), und nicht als ruhend vermerkt */
+function monateMitLohn(e: Employee, year: number): { monat: number; teilweise: boolean }[] {
+  return Array.from({ length: 12 }, (_, i) => i + 1).flatMap((monat) => {
     const { erster, letzter } = monatsgrenzen(year, monat);
-    return e.eintritt <= letzter && (e.austritt === null || e.austritt >= erster);
+    const kennung = erster.slice(0, 7);
+    const ruhend = e.lohnVermerke.some((v) => v.grund === "ruhend" && v.von <= kennung && (v.bis === null || kennung <= v.bis));
+    if (ruhend || e.eintritt > letzter || (e.austritt !== null && e.austritt < erster)) return [];
+    return [{ monat, teilweise: e.eintritt > erster || (e.austritt !== null && e.austritt < letzter) }];
   });
 }
+
+const monatsliste = (year: number, monate: readonly number[]) => monate.map((monat) => monatsname(year, monat)).join(", ");
 
 export type Zusatz = Pick<LohnabrechnungEingabe, "zahltag" | "einmalzahlung" | "leistungen">;
 type AndereAbrechnung = Awaited<ReturnType<typeof andereAbrechnungen>>[number];
@@ -115,20 +127,25 @@ function einmalzahlungEingabe(
 ): Pick<Zusatz, "einmalzahlung"> & { hinweise: string[] } {
   if (!z) return { hinweise: [] };
   if (z.jahresarbeitslohn !== null) return { einmalzahlung: { ...z, jahresarbeitslohn: z.jahresarbeitslohn, geschaetzt: false }, hinweise: [] };
+  const monate = monateMitLohn(e, m.year);
   const { betrag, ohneAbrechnung } = voraussichtlicherJahresarbeitslohn({
     monat: m.month,
     entgelt,
     monatsgehalt: e.monatsgehalt,
     sachbezugIm: (monat) => dienstwagenMonatswert(e.dienstwagen, monatsgrenzen(m.year, monat)),
-    beschaeftigt: beschaeftigt(e, m.year),
+    beschaeftigt: monate.map(({ monat }) => monat),
     abrechnungen,
   });
+  const teilmonate = monate.flatMap(({ monat, teilweise }) => (teilweise && !abrechnungen.some((a) => a.monat === monat) ? [monat] : []));
   const hinweise = [
     `Voraussichtlicher Jahresarbeitslohn ohne ${z.bezeichnung}: ${formatEuro(betrag)}, aus den Abrechnungen ${m.year} und dem Monatsgehalt für die übrigen Monate.`,
     ...(ohneAbrechnung.length > 0
       ? [
-          `Ohne Abrechnung in Haben und deshalb mit dem Monatsgehalt gezählt: ${ohneAbrechnung.map((monat) => monatsname(m.year, monat)).join(", ")}. War der Lohn dort anders, trag den Jahresarbeitslohn selbst ein.`,
+          `Ohne Abrechnung in Haben und deshalb mit dem Monatsgehalt gezählt: ${monatsliste(m.year, ohneAbrechnung)}. War der Lohn dort anders, trag den Jahresarbeitslohn selbst ein.`,
         ]
+      : []),
+    ...(teilmonate.length > 0
+      ? [`Teilmonat und trotzdem mit dem vollen Monatsgehalt gezählt: ${monatsliste(m.year, teilmonate)}. Trag den Jahresarbeitslohn selbst ein.`]
       : []),
     ...(e.eintritt > monatsgrenzen(m.year, 1).erster
       ? [`Eintritt im Jahr ${m.year}: Arbeitslohn aus einem früheren Dienstverhältnis des Jahres kennt Haben nicht (§ 39b Abs. 3 EStG).`]
@@ -144,8 +161,30 @@ export async function uebernommeneLeistungen(tx: Tx, employeeId: string, year: n
     .select({ bestandteile: p.bestandteile })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
-    .where(and(eq(p.employeeId, employeeId), isNull(schema.payslipCancellations.id), or(lt(p.year, year), and(eq(p.year, year), lt(p.month, month)))))
+    .where(
+      and(
+        eq(p.employeeId, employeeId),
+        isNull(schema.payslipCancellations.id),
+        ohneAlteEntwuerfe(),
+        or(lt(p.year, year), and(eq(p.year, year), lt(p.month, month))),
+      ),
+    )
     .orderBy(desc(p.year), desc(p.month))
     .limit(1);
   return vorher ? wiederkehrendeLeistungen(vorher.bestandteile) : [];
+}
+
+/**
+ * Rechnet mit den übernommenen Leistungen. Was nach einer Änderung der Stammdaten nicht mehr geht (etwa pauschal versteuerte
+ * mit Kirchensteuerpflicht), fällt mit einem Hinweis weg, statt den Entwurf zu verhindern: Nur dort ließe es sich entfernen.
+ */
+export function mitUebernommenen<R extends LohnabrechnungErgebnis>(
+  leistungen: readonly LeistungEingabe[],
+  rechne: (leistungen: readonly LeistungEingabe[]) => R,
+): { ergebnis: R; hinweise: string[] } {
+  const einzeln = leistungen.map((l) => ({ l, r: rechne([l]) }));
+  return {
+    ergebnis: rechne(einzeln.flatMap(({ l, r }) => (r.ok ? [l] : []))),
+    hinweise: einzeln.flatMap(({ r }) => (r.ok ? [] : [`Aus der vorigen Abrechnung nicht übernommen: ${r.meldung}`])),
+  };
 }

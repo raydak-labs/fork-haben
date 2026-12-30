@@ -191,6 +191,16 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(abrechnung.getByRole("row", { name: "Lohnsteuer" })).toContainText(`-${bmf!.lohnsteuer}`);
   await expect(abrechnung.getByRole("row", { name: "Kirchensteuer" })).toContainText(`-${bmf!.kirchensteuer}`);
   await expect(abrechnung.getByText("Entwurf", { exact: true })).toBeVisible();
+  // Leistungen neben dem Gehalt: pauschal versteuerte nicht mit Kirchensteuerpflicht, der Gutschein ändert die Auszahlung nicht
+  const bezuege = abrechnung.getByRole("form", { name: "Entwurf neu berechnen" });
+  await bezuege.getByLabel("Internetzuschuss im Monat").fill("30,00");
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByText(/Internetzuschuss mit Kirchensteuerpflicht ist nicht unterstützt/)).toBeVisible();
+  await bezuege.getByLabel("Internetzuschuss im Monat").fill("");
+  await bezuege.getByLabel("Gutschein im Monat").fill("50,00");
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByRole("row", { name: /Gutschein \(Sachbezug\), steuerfrei, nicht ausgezahlt/ })).toContainText("50,00");
+  await expect(abrechnung.getByRole("row", { name: "Auszahlung" })).toContainText(bmf!.auszahlung);
   expect(await axe(), "/lohn mit Entwurf").toEqual([]);
   const entwurfPdf = await page.request.get((await abrechnung.getByRole("link", { name: "Entwurf ansehen (PDF)" }).getAttribute("href"))!);
   expect((await entwurfPdf.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
@@ -213,7 +223,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   const csv = await kontoCsv.text();
   expect(csv).toContain(`Lohnkonto;${lohnJahr}`);
   expect(csv).toContain(
-    `28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`,
+    `28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;50,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`,
   );
   const konto = await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/pdf`);
   expect(konto.headers()["content-disposition"]).toContain(`Lohnkonto-${lohnJahr}-Gesellschafter-Erika-Nordlicht-Software-GmbH.pdf`);
