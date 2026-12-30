@@ -51,6 +51,15 @@ describe.each(RICHTUNGEN)("Konten von %s nach %s", (von, nach) => {
     expect(kontoImKontenrahmen("SKR04", "SKR03", "4947")).toBe("8611");
   });
 
+  it.each([
+    ["Tantieme", "4126", "6026"],
+    ["pauschal versteuerte Leistungen", "4147", "6067"],
+    ["pauschale Steuer darauf", "4196", "6037"],
+  ])("Lohn: %s, SKR03 %s und SKR04 %s", (_, skr03, skr04) => {
+    expect(kontoImKontenrahmen("SKR03", "SKR04", skr03)).toBe(skr04);
+    expect(kontoImKontenrahmen("SKR04", "SKR03", skr04)).toBe(skr03);
+  });
+
   it("Aufwand je Kategorie", () => {
     for (const kategorie of EXPENSE_CATEGORY_KEYS) {
       const ziel = kontoImKontenrahmen(von, nach, EXPENSE_CATEGORIES[kategorie][von]);
