@@ -220,7 +220,7 @@ function Abrechnungen({ data }: { data: Data }) {
                   {monatsname(a.year, a.month)} · {BESCHAEFTIGUNGSARTEN[a.art]}
                   {a.pauschsteuer > 0 ? ` · Pauschsteuer ${formatEuro(a.pauschsteuer)} an die Minijob-Zentrale` : ""}
                   {a.pauschal.lohnsteuer > 0
-                    ? ` · dazu pauschal ${formatEuro(a.pauschal.lohnsteuer)} Lohnsteuer und ${formatEuro(a.pauschal.soli)} Soli auf Leistungen neben dem Gehalt`
+                    ? ` · auf Leistungen neben dem Gehalt pauschal ${formatEuro(a.pauschal.lohnsteuer)} Lohnsteuer, ${formatEuro(a.pauschal.soli)} Soli${a.pauschal.kirchensteuer > 0 ? `, ${formatEuro(a.pauschal.kirchensteuer)} Kirchensteuer` : ""}`
                     : ""}
                 </div>
               </td>
