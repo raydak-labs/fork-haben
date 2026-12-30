@@ -221,7 +221,7 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
 
     // Ohne Lohnlauf im Monat bestimmt die Zahlung nicht den Zahltag der anderen
     await lohn.einmalzahlungNachAustritt(actor, { ...eintrag, month: 6, zahltag: "2026-06-12" });
-    expect((await lohn.monatsuebersicht(2026, 6)).zahltag).toBe("2026-06-30");
+    expect((await lohn.monatsuebersicht(2026, 6)).zahltag).toBeNull();
     expect((await offen(id, 6)).hinweise.join(" ")).toMatch(/kleiner als der Lohn.*20\.000,00/);
   });
 

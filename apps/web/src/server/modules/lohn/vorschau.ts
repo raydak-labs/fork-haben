@@ -20,7 +20,7 @@ import { gebuchteAbrechnungen, lohnverbindlichkeitSaldo } from "./buchung.ts";
 import { turnusDesJahres } from "./anmeldung-turnus.ts";
 import { hasEmployees, payslipMitarbeiter } from "./employees.ts";
 import { mitUebernommenen, ohneAlteEntwuerfe } from "./bezuege.ts";
-import { berechne } from "./payroll.ts";
+import { berechne, lohnlaeufe } from "./payroll.ts";
 
 /*
  * Lohn für die Liquiditätsvorschau (#1381): neutrale Daten ohne Namen, die `lohnPosten` und `lohnAbgabenPosten` in
@@ -154,11 +154,7 @@ export async function lohnVorschau(heute: string, bis: string): Promise<LohnVors
   const saldo = await lohnverbindlichkeitSaldo(db, konten.verbLohn, company.kontenrahmen);
   const saldoLohnsteuer = await lohnverbindlichkeitSaldo(db, konten.verbLohnsteuer, company.kontenrahmen);
   const saldoSozialversicherung = await lohnverbindlichkeitSaldo(db, konten.verbSv, company.kontenrahmen);
-  const [laeufe, abrechnungen, employees] = await Promise.all([
-    db.select({ jahr: schema.payrollRuns.year, monat: schema.payrollRuns.month, zahltag: schema.payrollRuns.zahltag }).from(schema.payrollRuns),
-    abrechnungenOhneStorno(),
-    db.select().from(schema.employees),
-  ]);
+  const [laeufe, abrechnungen, employees] = await Promise.all([lohnlaeufe(db), abrechnungenOhneStorno(), db.select().from(schema.employees)]);
   const gebucht = await gebuchteAbrechnungen(abrechnungen.filter((a) => a.festgeschrieben).map((a) => a.id));
 
   const anteile: LohnAnteil[] = abrechnungen.map((a) => ({
