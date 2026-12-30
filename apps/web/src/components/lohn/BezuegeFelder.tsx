@@ -141,7 +141,7 @@ export function EinmalzahlungFelder({ w, set, nachAustritt = false }: FelderProp
             label={nachAustritt ? "Voraussichtlicher Jahresarbeitslohn" : "Voraussichtlicher Jahresarbeitslohn (optional)"}
             hint={
               nachAustritt
-                ? "Ohne diese Einmalzahlung, nach Angaben der Person. In Steuerklasse VI zählt Lohn anderer Arbeitgeber nicht mit"
+                ? "Ohne diese Einmalzahlung, nach Angaben der Person. Lohn von dieser Firma im selben Jahr zählt mit, in Steuerklasse VI nur dieser"
                 : "Ohne diese Einmalzahlung. Leer: Haben rechnet ihn aus den Abrechnungen und dem Monatsgehalt"
             }
           >

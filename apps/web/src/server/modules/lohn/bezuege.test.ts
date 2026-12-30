@@ -111,6 +111,32 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     ]);
   });
 
+  it("mit Dienstwagen: der Sachbezug zählt zum Jahresarbeitslohn, Festschreiben und Buchung halten Gehalt, Tantieme und Wagen auseinander", async () => {
+    // 40.000 € Listenpreis ohne Fahrten zur Arbeit: 400 € je Monat
+    const dienstwagen = { listenpreis: 40_000_00, antrieb: "verbrenner", entfernungKm: 0, ab: "2026-01-01", bis: null } as const;
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, dienstwagen });
+    const p = await entwurf(id, 5);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, entgelt: 7000_00, einmalzahlung: { ...tantieme, jahresarbeitslohn: 7000_00 } });
+    expect((await offen(id, 5)).hinweise.join(" ")).toMatch(/schon abgerechnet hat \(7\.400,00/);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, entgelt: 7000_00, einmalzahlung: tantieme });
+    const mit = await offen(id, 5);
+    // 7.000 € im Mai, 6.000 € in den elf anderen Monaten und zwölfmal der Wagen
+    expect(mit.hinweise.join(" ")).toContain("77.800,00");
+    expect(mit.brutto).toBe(27_400_00);
+
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    // Im Wert des Wagens stecken 19 % Umsatzsteuer: 63,87 €
+    expect(await buchung(p.id)).toEqual([
+      ["3720", 0, mit.auszahlung],
+      ["3730", 0, 27_000_00 - mit.auszahlung],
+      ["3806", 0, 63_87],
+      ["4947", 0, 336_13],
+      ["6024", 7000_00, 0],
+      ["6026", 20_000_00, 0],
+      ["6073", 400_00, 0],
+    ]);
+  });
+
   it("Storno: der neue Entwurf behält die Einmalzahlung", async () => {
     const id = await lohn.saveEmployee(actor, null, GGF);
     const p = await entwurf(id, 5);
@@ -165,6 +191,7 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     const [zeile] = await sql`select bestandteile from payslips where id = ${september.id}`;
     expect(zeile!.bestandteile.slice(1).map((b: { bezeichnung: string }) => b.bezeichnung)).toEqual(["Gutschein (Sachbezug)"]);
     expect(september.hinweise.join(" ")).toMatch(/nicht übernommen: Internetzuschuss mit Kirchensteuerpflicht/);
+    await lohn.festschreiben(actor, { id: september.id }, heute);
   });
 
   it("Jahresarbeitslohn: ruhende Monate zählen nicht, ein Teilmonat steht im Hinweis", async () => {
@@ -206,6 +233,11 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     expect((await lohn.lohnkontoDesJahres(id, 2026))!.konto.zeilen).toMatchObject([{ brutto: 20_000_00, sonstigeBezuege: 20_000_00 }]);
     expect((await lohn.stornieren(actor, { id: p.id }, heute)).meldung).toBeNull();
     expect((await offen(id, 5)).brutto).toBe(20_000_00);
+
+    // Ohne Lohnlauf im Monat bestimmt die Zahlung nicht den Zahltag der anderen
+    await lohn.einmalzahlungNachAustritt(actor, { ...eintrag, month: 6, zahltag: "2026-06-12" });
+    expect((await lohn.monatsuebersicht(2026, 6)).zahltag).toBe("2026-06-30");
+    expect((await offen(id, 6)).hinweise.join(" ")).toMatch(/kleiner als der Lohn.*20\.000,00/);
   });
 
   it("Gutschein: steht nur im Lohnkonto, wird nicht gebucht und in den nächsten Monat übernommen", async () => {
