@@ -4,7 +4,8 @@ import {
   lohnkonto,
   lohnkontoCsv,
   pauschaleSteuerGesamt,
-  sachbezugKfzAus,
+  sachbezugAus,
+  sachbezugImBrutto,
   sonstigeBezuege,
   steuerfreieLeistungen,
   type Lohnkonto,
@@ -50,13 +51,15 @@ function sozialversicherung(m: PayslipMitarbeiter): string {
 type Abrechnung = Awaited<ReturnType<typeof abrechnungenDesJahres>>[number];
 
 function zeilen(a: Abrechnung): LohnkontoZeile[] {
+  const sachbezug = sachbezugAus(a.bestandteile);
   const zeile: LohnkontoZeile = {
     zahltag: a.zahltag,
     monat: a.month,
     storno: false,
     merkmale: merkmale(a.mitarbeiter.lohn, true),
     brutto: a.brutto,
-    sachbezug: sachbezugKfzAus(a.bestandteile),
+    sachbezug: sachbezugImBrutto(a.bestandteile),
+    ...(sachbezug && sachbezug.lohnwert > 0 ? { eingetragen: { bezeichnung: sachbezug.bezeichnung, betrag: sachbezug.lohnwert } } : {}),
     steuerBrutto: a.steuerBrutto,
     sonstigeBezuege: sonstigeBezuege(a.bestandteile),
     steuerfrei: steuerfreieLeistungen(a.bestandteile),
@@ -80,6 +83,7 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
       storno: true,
       brutto: negativ(zeile.brutto),
       sachbezug: negativ(zeile.sachbezug),
+      ...(zeile.eingetragen ? { eingetragen: { ...zeile.eingetragen, betrag: negativ(zeile.eingetragen.betrag) } } : {}),
       steuerBrutto: negativ(zeile.steuerBrutto),
       sonstigeBezuege: negativ(zeile.sonstigeBezuege),
       steuerfrei: negativ(zeile.steuerfrei),

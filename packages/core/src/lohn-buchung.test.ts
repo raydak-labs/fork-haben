@@ -139,6 +139,63 @@ describe("Lohnbuchung je Abrechnung", () => {
     ]);
   });
 
+  it.each([
+    ["SKR03", "4124", "4153", "8610", "8611", "1776", "1740", "1741"],
+    ["SKR04", "6024", "6073", "4946", "4947", "3806", "3720", "3730"],
+  ] as const)("%s: Sachbezug als Aufwand an Ertrag mit Umsatzsteuer aus ihrem eigenen Wert", (kr, gehalt, aufwand, verrechnet, mitUst, ust, lohn, steuer) => {
+    const mit = (lohnwert: number, umsatzsteuerwert: number) => {
+      const a = abrechnung({ ...GGF, konfession: null }, { leistungen: [{ art: "sachbezug", bezeichnung: "E-Roller", lohnwert, umsatzsteuerwert }] });
+      const lines = buche(a, kr);
+      expect(lines.reduce((s, l) => s + l.debit - l.credit, 0)).toBe(0);
+      expect(lines.filter((l) => l.taxCode).map((l) => [l.account, l.taxCode])).toEqual(
+        umsatzsteuerwert > 0
+          ? [
+              [mitUst, "USt19"],
+              [ust, "USt19"],
+            ]
+          : [],
+      );
+      return { bezug: zeilen(lines).filter(([konto]) => konto !== gehalt && konto !== lohn && konto !== steuer), alle: zeilen(lines), a };
+    };
+    const hoeher = mit(3_00, 12_00);
+    // 12,00 € brutto enthalten 1,92 € Umsatzsteuer
+    expect(hoeher.bezug).toEqual([
+      [aufwand, 3_00, 0],
+      [verrechnet, 9_00, 0],
+      [mitUst, 0, 10_08],
+      [ust, 0, 1_92],
+    ]);
+    expect(hoeher.alle).toContainEqual([gehalt, 6000_00, 0]);
+    expect(hoeher.alle).toContainEqual([lohn, 0, hoeher.a.netto - 3_00]);
+    expect(mit(12_00, 12_00).bezug).toEqual([
+      [aufwand, 12_00, 0],
+      [mitUst, 0, 10_08],
+      [ust, 0, 1_92],
+    ]);
+    expect(mit(3_00, 0).bezug).toEqual([
+      [aufwand, 3_00, 0],
+      [verrechnet, 0, 3_00],
+    ]);
+  });
+
+  it("Sachbezug neben einem Dienstwagen: ein Aufwand, ein Erlös; als Kleinunternehmer ohne Umsatzsteuer", () => {
+    const dienstwagen = { listenpreis: 50_000_00, antrieb: "verbrenner", entfernungKm: 0, ab: "2026-01-01", bis: null } as const;
+    const leistungen = [{ art: "sachbezug", bezeichnung: "E-Roller", lohnwert: 3_00, umsatzsteuerwert: 12_00 }] as const;
+    const a = abrechnung({ ...GGF, dienstwagen }, { leistungen: [...leistungen] });
+    const erloes = (kleinunternehmer: boolean) => {
+      const r = lohnBuchung(a, "SKR03", "gmbh", { sachbezugKfz: 500_00, fahrtkostenzuschuss: 0, kleinunternehmer });
+      if (!r.ok) throw new Error(r.meldung);
+      return zeilen(r.lines).filter(([konto]) => /^(4153|86|1776)/.test(String(konto)));
+    };
+    const aufwand = [
+      ["4153", 503_00, 0],
+      ["8610", 9_00, 0],
+    ];
+    // 512,00 € brutto enthalten 81,75 € Umsatzsteuer
+    expect(erloes(false)).toEqual([...aufwand, ["8611", 0, 430_25], ["1776", 0, 81_75]]);
+    expect(erloes(true)).toEqual([...aufwand, ["8614", 0, 512_00]]);
+  });
+
   it("SKR04: Lohnsteuer auf 3730, nie auf SKR03 3730 Erhaltene Skonti", () => {
     expect(LOHN_KONTEN.SKR04.verbLohnsteuer).toBe("3730");
     expect(LOHN_KONTEN.SKR03.verbLohnsteuer).toBe("1741");
@@ -360,7 +417,7 @@ describe("Lohnkonten im Kontenrahmen", () => {
       expect(carriesForward(kr, konto), konto).toBe(false);
     }
     // DATEV-Kontenrahmen 2026, Spalte GuV: „Sonstige betriebliche Erträge“
-    for (const konto of [s.kfz, s.kfzOhneUst]) {
+    for (const konto of [s.kfz, s.kfzOhneUst, s.verrechnet]) {
       expect(postenOf(kr, konto), konto).toBe("sonstigeErtraege");
       expect(carriesForward(kr, konto), konto).toBe(false);
     }
@@ -372,6 +429,7 @@ describe("Lohnkonten im Kontenrahmen", () => {
       expect(postenOf(kr, konto), konto).toBe("personalaufwand");
       expect(carriesForward(kr, konto), konto).toBe(false);
     }
+    for (const konto of Object.values(LOHN_BESTANDTEIL_KONTEN[kr])) expect(postenOf(kr, konto), konto).toBe("personalaufwand");
     for (const konto of [k.verbLohn, k.verbLohnsteuer, k.verbSv]) {
       expect(postenForSaldo(kr, konto, -100), konto).toBe("passiva.C");
       // Überzahlt (Soll-Saldo): sonstiger Vermögensgegenstand (DATEV „Sonstige Verbindlichkeiten oder Sonstige Vermögensgegenstände“)
@@ -416,6 +474,7 @@ describe("Lohnkonten im Kontenrahmen", () => {
     const kfz = "is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar";
     expect(ebilanzPosition(kr, s.kfz, -100)).toBe(kfz);
     expect(ebilanzPosition(kr, s.kfzOhneUst, -100)).toBe(kfz);
+    expect(ebilanzPosition(kr, s.verrechnet, -100)).toBe("is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsOther");
   });
 });
 

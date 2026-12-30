@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { lohnkonto, lohnkontoCsv, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
+import { formatEuro } from "../money.ts";
+import { lohnkonto, lohnkontoCsv, lohnkontoSachbezuege, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 const ERIKA: LohnkontoMitarbeiter = {
   vorname: "Erika",
@@ -69,7 +70,7 @@ describe("Lohnkonto (§ 41 EStG, § 4 LStDV)", () => {
     expect(zeilen).toContain("Geburtsdatum;12.04.1980");
     expect(zeilen).toContain("Anschrift;Lindenweg 1, 28195 Bremen");
     expect(zeilen).toContain(
-      "Tag der Zahlung;Zeitraum;Art;Merkmale;Bruttoarbeitslohn;davon Sachbezug Dienstwagen;Steuerpflichtig;davon sonstige Bezüge;Steuerfrei;Pauschal besteuert;Lohnsteuer;Solidaritätszuschlag;Kirchensteuer;Pauschsteuer;SV Arbeitnehmer;SV Arbeitgeber;Netto",
+      "Tag der Zahlung;Zeitraum;Art;Merkmale;Bruttoarbeitslohn;davon Sachbezug;Steuerpflichtig;davon sonstige Bezüge;Steuerfrei;Pauschal besteuert;Lohnsteuer;Solidaritätszuschlag;Kirchensteuer;Pauschsteuer;SV Arbeitnehmer;SV Arbeitgeber;Netto",
     );
     expect(zeilen).toContain("28.10.2026;10/2026;Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
     expect(zeilen).toContain("Summe;;;;6000,00;0,00;6000,00;0,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
@@ -93,5 +94,20 @@ describe("Lohnkonto (§ 41 EStG, § 4 LStDV)", () => {
       "Sachbezug Dienstwagen;laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers",
     );
     expect(lohnkontoCsv(lohnkonto(2026, ERIKA, [zeile(10)]))).not.toContain("\r\nSachbezug Dienstwagen;");
+  });
+
+  it("bezeichnet einen eingetragenen Sachbezug mit Zeitraum und Wert, neben dem Dienstwagen und nach einem Storno", () => {
+    const roller = (betrag: number) => ({ eingetragen: { bezeichnung: "E-Roller", betrag } });
+    const nurRoller = zeile(10, { sachbezug: 60_00, ...roller(60_00) });
+    const storno = zeile(10, { zahltag: "2026-11-03", storno: true, sachbezug: -60_00, ...roller(-60_00) });
+    const angaben = (...zeilen: LohnkontoZeile[]) => lohnkontoSachbezuege(lohnkonto(2026, ERIKA, zeilen));
+    expect(angaben(nurRoller, storno, nurRoller)).toEqual([
+      ["Sachbezug E-Roller", `laufend je Lohnzahlungszeitraum, eingetragener Wert, im Jahr ${formatEuro(60_00)}`],
+    ]);
+    expect(angaben(zeile(11, { sachbezug: 669_00, ...roller(60_00) })).map(([bezeichnung]) => bezeichnung)).toEqual([
+      "Sachbezug Dienstwagen",
+      "Sachbezug E-Roller",
+    ]);
+    expect(lohnkontoCsv(lohnkonto(2026, ERIKA, [nurRoller]))).toContain("\r\nSachbezug E-Roller;laufend");
   });
 });

@@ -37,6 +37,7 @@ export function SourcesToggle({
           ...plural(count("ausbuchung"), "Ausbuchung", "Ausbuchungen"),
           ...plural(count("direkt"), "Direktbuchung", "Direktbuchungen"),
           ...plural(count("kasse"), "Bareinnahme", "Bareinnahmen"),
+          ...plural(count("sachbezug"), "Sachbezug", "Sachbezüge"),
         ].join(", ");
   return (
     <button type="button" className="kz-sources-toggle" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
@@ -81,6 +82,10 @@ export function SourcesTable({ id, kind, rows }: { id: string; kind: "revenue" |
                 ) : "transactionId" in row && row.transactionId ? (
                   <Link to="/bank" search={{ umsatz: row.transactionId, konto: "alle", filter: "alle" }}>
                     Direkt gebucht · {row.customer}
+                  </Link>
+                ) : "type" in row && row.type === "sachbezug" ? (
+                  <Link to="/lohn" search={{ jahr: kalenderjahr(row.date), monat: Number(row.date.slice(5, 7)) }}>
+                    {row.number} · {row.customer}
                   </Link>
                 ) : "invoiceId" in row ? (
                   <Link to="/rechnungen/$id" params={{ id: row.invoiceId }}>

@@ -143,8 +143,8 @@ const STAFF = `${IS}.staff`;
  *
  * Sachbezug Dienstwagen und Fahrtkostenzuschuss (#3052): Die Sachzuwendungen auf das Mussfeld der Sachbezüge unter Löhne
  * und Gehälter, auch die an Gesellschafter-Geschäftsführer; der Zuschuss ist Barlohn wie die Gehälter. Der Erlös aus der
- * Fahrzeug-Gestellung hat unter den sonstigen Erträgen ein eigenes Mussfeld, mit und ohne Umsatzsteuer, weil Haben auf
- * beide Konten nur diesen Sachbezug bucht. Zugeordnet nach den Elementnamen der Taxonomie 6.9 und 6.10
+ * Fahrzeug-Gestellung hat unter den sonstigen Erträgen ein eigenes Mussfeld, mit und ohne Umsatzsteuer; der Unterschied
+ * zum Lohnwert eines eingetragenen Sachbezugs steht bei den übrigen Sachbezügen. Zugeordnet nach den Elementnamen der Taxonomie 6.9 und 6.10
  * (`staff.salaries.inKind`, `otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`).
  */
 function lohnKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
@@ -158,6 +158,7 @@ function lohnKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
     [s.fahrtkosten, [`${STAFF}.salaries.misc`]],
     [s.kfz, [kfz]],
     [s.kfzOhneUst, [kfz]],
+    [s.verrechnet, [`${IS}.otherOpRevenue.ownConsumption.nonCashBenefitsOther`]],
     [k.gehaelter, [`${STAFF}.salaries.misc`]],
     [k.ggf, [`${STAFF}.salaries.managerPartner`]],
     ...Object.values(LOHN_BESTANDTEIL_KONTEN[kontenrahmen]).map((konto): [string, EbilanzZiel] => [konto, [`${STAFF}.salaries.managerPartner`]]),

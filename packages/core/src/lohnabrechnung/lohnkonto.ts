@@ -1,16 +1,15 @@
-import { type Cents, toCsv } from "../money.ts";
+import { type Cents, formatEuro, toCsv } from "../money.ts";
 
 /*
  * Lohnkonto je Arbeitnehmer und Kalenderjahr (§ 41 Abs. 1 EStG, https://www.gesetze-im-internet.de/estg/__41.html),
  * mit den Einzelangaben aus § 4 LStDV (https://www.gesetze-im-internet.de/lstdv/__4.html):
  * - Abs. 1 Nr. 1: Vorname, Familienname, Tag der Geburt, Wohnort, Wohnung und die allgemeinen Besteuerungsmerkmale;
  *   ändern sie sich im Jahr, auch ab wann. Haben hält die Merkmale je Abrechnung fest, die Änderung steht so in der Zeile.
- * - Abs. 2 Nr. 1 und 3: je Lohnabrechnung Tag der Lohnzahlung, Lohnzahlungszeitraum, Arbeitslohn getrennt nach Barlohn
- *   und Sachbezügen und die einbehaltene Lohnsteuer; dazu Soli und Kirchensteuer. Einziger Sachbezug ist der
- *   Dienstwagen (#2293): Er steht als „davon“ neben dem Bruttoarbeitslohn, der Barlohn ist der Rest. Der Zeitraum der
- *   Zeile ist der Abgabezeitraum des laufenden Sachbezugs, der Wert der nach § 8 Abs. 2 Sätze 2 und 3 EStG; ein Entgelt
- *   des Arbeitnehmers, das ihn mindert, rechnet Haben nicht. Das steht in PDF und CSV als Angabe dabei
- *   (`lohnkontoSachbezug`). Einen Abgabeort nennt das Lohnkonto nicht.
+ * - Abs. 2 Nr. 1 und 3: je Lohnabrechnung Tag der Lohnzahlung, Lohnzahlungszeitraum, Arbeitslohn, getrennt nach Barlohn
+ *   und Sachbezügen, und die einbehaltene Lohnsteuer; dazu Soli und Kirchensteuer. Der
+ *   Sachbezug steht als „davon“ neben dem Bruttoarbeitslohn, der Barlohn ist der Rest. Bezeichnung, Abgabezeitraum und
+ *   maßgebender Wert jedes Sachbezugs stehen als Angabe dabei (`lohnkontoSachbezuege`): beim Dienstwagen (#2293) der Wert
+ *   nach § 8 Abs. 2 Sätze 2 und 3 EStG, sonst der eingetragene. Einen Abgabeort nennt das Lohnkonto nicht.
  *   Einmalzahlungen stehen zusätzlich für sich, weil sie anders besteuert sind (§ 39b Abs. 3 EStG).
  * - Abs. 2 Nr. 4: steuerfreie Bezüge: Gutscheine und der Teil des Essenszuschusses, der
  *   den Sachbezugswert übersteigt.
@@ -47,8 +46,10 @@ export interface LohnkontoZeile {
   /** Besteuerungsmerkmale, mit denen abgerechnet wurde */
   merkmale: string;
   brutto: Cents;
-  /** Im Brutto enthaltener Sachbezug Dienstwagen; der Barlohn ist das Brutto ohne ihn */
+  /** In `brutto` enthaltener Sachbezug, auch der Dienstwagen; der Rest ist Barlohn */
   sachbezug: Cents;
+  /** Der eingetragene Teil von `sachbezug`; der Rest ist der Dienstwagen */
+  eingetragen?: { bezeichnung: string; betrag: Cents } | undefined;
   steuerBrutto: Cents;
   /** In `steuerBrutto` enthaltene Einmalzahlungen */
   sonstigeBezuege: Cents;
@@ -63,7 +64,7 @@ export interface LohnkontoZeile {
   netto: Cents;
 }
 
-type Betraege = Omit<LohnkontoZeile, "zahltag" | "monat" | "storno" | "merkmale">;
+type Betraege = Omit<LohnkontoZeile, "zahltag" | "monat" | "storno" | "merkmale" | "eingetragen">;
 
 export interface Lohnkonto {
   jahr: number;
@@ -99,13 +100,28 @@ export function lohnkonto(jahr: number, mitarbeiter: LohnkontoMitarbeiter, zeile
 }
 
 /**
- * Angaben zum Sachbezug Dienstwagen nach § 4 Abs. 2 Nr. 3 Satz 2 LStDV, die nicht in den Spalten stehen: Abgabezeitraum,
- * maßgebender Wert und Entgelt; null, wenn das Jahr keinen Sachbezug hat
+ * Angaben zu jedem Sachbezug nach § 4 Abs. 2 Nr. 3 Satz 2 LStDV, die nicht in den Spalten stehen, als Bezeichnung und Text:
+ * Abgabezeitraum, maßgebender Wert und beim Dienstwagen das Entgelt
  */
-export const lohnkontoSachbezug = (k: Lohnkonto): string | null =>
-  k.zeilen.some((z) => z.sachbezug !== 0)
-    ? "laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers"
-    : null;
+export function lohnkontoSachbezuege(k: Lohnkonto): [string, string][] {
+  const dienstwagen = k.zeilen.some((z) => z.sachbezug !== (z.eingetragen?.betrag ?? 0));
+  const eingetragen = new Map<string, Cents>();
+  for (const { eingetragen: e } of k.zeilen) if (e) eingetragen.set(e.bezeichnung, (eingetragen.get(e.bezeichnung) ?? 0) + e.betrag);
+  return [
+    ...(dienstwagen
+      ? [
+          [
+            "Sachbezug Dienstwagen",
+            "laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers",
+          ] satisfies [string, string],
+        ]
+      : []),
+    ...[...eingetragen].map(([bezeichnung, wert]): [string, string] => [
+      `Sachbezug ${bezeichnung}`,
+      `laufend je Lohnzahlungszeitraum, eingetragener Wert, im Jahr ${formatEuro(wert)}`,
+    ]),
+  ];
+}
 
 const SPALTEN = [
   "Tag der Zahlung",
@@ -113,7 +129,7 @@ const SPALTEN = [
   "Art",
   "Merkmale",
   "Bruttoarbeitslohn",
-  "davon Sachbezug Dienstwagen",
+  "davon Sachbezug",
   "Steuerpflichtig",
   "davon sonstige Bezüge",
   "Steuerfrei",
@@ -132,7 +148,6 @@ const datum = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.sli
 /** Lohnkonto als CSV (Semikolon, Dezimalkomma): Kopf mit den Angaben zur Person, dann je Zahlung eine Zeile und die Summe */
 export function lohnkontoCsv(k: Lohnkonto): string {
   const m = k.mitarbeiter;
-  const sachbezug = lohnkontoSachbezug(k);
   const kopf: string[][] = [
     ["Lohnkonto", String(k.jahr)],
     ["Name", `${m.nachname}, ${m.vorname}`],
@@ -144,7 +159,7 @@ export function lohnkontoCsv(k: Lohnkonto): string {
     ["Sozialversicherung", m.sozialversicherung],
     ["Eintritt", datum(m.eintritt)],
     ["Austritt", m.austritt ? datum(m.austritt) : ""],
-    ...(sachbezug ? [["Sachbezug Dienstwagen", sachbezug]] : []),
+    ...lohnkontoSachbezuege(k),
     [],
   ];
   const zeilen = k.zeilen.map((z) => [

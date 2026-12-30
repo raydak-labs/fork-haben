@@ -1,5 +1,5 @@
-import { bareinnahmeAnteil, istNichtSteuerbareDirekteinnahme, istSphaerenEinnahme, kategorieAnteil, kategorieArt, section4Note } from "@haben/core";
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { ACCOUNTS, bareinnahmeAnteil, istNichtSteuerbareDirekteinnahme, istSphaerenEinnahme, kategorieAnteil, kategorieArt, section4Note } from "@haben/core";
+import { and, asc, eq, gte, inArray, lt, notInArray, type SQL, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
@@ -84,4 +84,31 @@ export async function bareinnahmeQuellen(q: Db | Tx, start: string, end: string)
     });
   }
   return revenue;
+}
+
+const UST_19 = [ACCOUNTS.SKR03.ust[1900], ACCOUNTS.SKR04.ust[1900]];
+
+/** Umsatzsteuer auf den Sachbezug aus den Lohnbuchungen; der Storno mit umgekehrtem Vorzeichen am selben Tag */
+export async function sachbezugQuellen(q: Db | Tx, start: string, end: string): Promise<RevenueSource[]> {
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const summe = (steuer: SQL) => sql<number>`coalesce(sum(${l.credit} - ${l.debit}) filter (where ${steuer}), 0)`.mapWith(Number);
+  const rows = await q
+    .select({ date: e.date, description: e.description, base: summe(notInArray(l.account, UST_19)), tax: summe(inArray(l.account, UST_19)) })
+    .from(e)
+    .innerJoin(l, eq(l.entryId, e.id))
+    .where(and(eq(e.sourceType, "lohn"), eq(l.taxCode, "USt19"), gte(e.date, start), lt(e.date, end)))
+    .groupBy(e.id)
+    .orderBy(asc(e.date), asc(e.createdAt), asc(e.id));
+  return rows.map(({ date, description, base, tax }) => ({
+    type: "sachbezug",
+    date,
+    invoiceId: "",
+    number: "Sachbezug",
+    customer: description,
+    treatment: "regulaer",
+    rate: 1900,
+    base,
+    tax,
+  }));
 }

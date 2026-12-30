@@ -191,12 +191,23 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(abrechnung.getByRole("row", { name: "Lohnsteuer" })).toContainText(`-${bmf!.lohnsteuer}`);
   await expect(abrechnung.getByRole("row", { name: "Kirchensteuer" })).toContainText(`-${bmf!.kirchensteuer}`);
   await expect(abrechnung.getByText("Entwurf", { exact: true })).toBeVisible();
-  // Leistungen neben dem Gehalt: pauschal versteuerte nicht mit Kirchensteuerpflicht, der Gutschein ändert die Auszahlung nicht
+  // Leistungen neben dem Gehalt: Der Internetzuschuss kommt zur Auszahlung hinzu, der Gutschein ändert sie nicht
   const bezuege = abrechnung.getByRole("form", { name: "Entwurf neu berechnen" });
   await bezuege.getByLabel("Internetzuschuss im Monat").fill("30,00");
   await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
-  await expect(abrechnung.getByText(/Internetzuschuss mit Kirchensteuerpflicht ist nicht unterstützt/)).toBeVisible();
+  await expect(abrechnung.getByRole("row", { name: /Internetzuschuss, pauschal versteuert/ })).toContainText("30,00");
   await bezuege.getByLabel("Internetzuschuss im Monat").fill("");
+  // Sachbezug: geht vom Netto wieder ab; ohne Wert für die Umsatzsteuer lehnt das Formular ab
+  await bezuege.getByLabel("Steuerpflichtiger Sachbezug im Monat").fill("3,00");
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByText(/Wert des Sachbezugs für die Umsatzsteuer ein/)).toBeVisible();
+  await bezuege.getByLabel("Wert des Sachbezugs für die Umsatzsteuer").fill("12,00");
+  await bezuege.getByLabel("Bezeichnung des Sachbezugs").fill("E-Roller");
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByRole("row", { name: /E-Roller, schon erhalten/ })).toContainText("-3,00");
+  await expect(abrechnung.getByRole("row", { name: "Brutto" })).toContainText("6.003,00");
+  expect(await axe(), "/lohn mit Sachbezug").toEqual([]);
+  await bezuege.getByLabel("Steuerpflichtiger Sachbezug im Monat").fill("");
   await bezuege.getByLabel("Gutschein im Monat").fill("50,00");
   await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
   await expect(abrechnung.getByRole("row", { name: /Gutschein \(Sachbezug\), steuerfrei, nicht ausgezahlt/ })).toContainText("50,00");

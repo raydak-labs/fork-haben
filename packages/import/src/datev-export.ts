@@ -69,7 +69,8 @@ export interface DatevBookingRow {
 /**
  * Erlöskonten mit Umsatzsteuer-Automatik (AM) in den DATEV-Standardkontenrahmen, die Haben bebucht: Erlöse 19 % und 7 %,
  * die Sachentnahme (Entnahme durch den Unternehmer für Zwecke außerhalb des Unternehmens (Waren) 19 % bzw. 7 % USt) und die
- * private Kfz-Nutzung mit Umsatzsteuer (Verwendung von Gegenständen … 19 % USt (Fahrzeug-Nutzung)). Das Konto der
+ * private Kfz-Nutzung mit Umsatzsteuer (Verwendung von Gegenständen … 19 % USt (Fahrzeug-Nutzung)), dazu der Sachbezug aus der
+ * Lohnabrechnung (SKR03 8611, SKR04 4947). Das Konto der
  * Kfz-Nutzung ohne Umsatzsteuer (SKR03 8924, SKR04 4639) ist ein KU-Konto ohne Automatik. SKR04 4630 („Verwendung von
  * Gegenständen … 7 % USt“, ebenfalls AM) trägt Sachentnahmen 7 %, die Haben vor #598 dort gebucht hat. Die Entnahme einer
  * Anlage (#1970) und ihr Verkauf per Rechnung mit 19 % (#2022) buchen auf „Erlöse aus Verkäufen Sachanlagevermögen 19 % USt“

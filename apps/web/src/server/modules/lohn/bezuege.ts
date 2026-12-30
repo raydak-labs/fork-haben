@@ -13,12 +13,14 @@ import {
   type LohnabrechnungErgebnis,
   monatsgrenzen,
   monatsname,
+  sachbezugAus,
+  sachbezugUmsatz,
   voraussichtlicherJahresarbeitslohn,
   wiederkehrendeLeistungen,
 } from "@haben/core";
-import { and, desc, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import type { Employee } from "./employees.ts";
 
 /*
@@ -27,6 +29,7 @@ import type { Employee } from "./employees.ts";
  */
 
 const cent = inCents(z.number().int().min(1).max(10_000_000_00));
+const centOderNull = inCents(z.number().int().min(0).max(10_000_000_00));
 
 export const einmalzahlungSchema = z.object({
   art: z.enum(Object.keys(EINMALZAHLUNGEN) as [keyof typeof EINMALZAHLUNGEN]),
@@ -46,6 +49,12 @@ export const leistungSchema = z.discriminatedUnion("art", [
     mahlzeiten: z.number().int().min(1).max(31),
     zuschuss: cent,
     eigenanteil: inCents(z.number().int().min(0).max(1_000_00)).default(0),
+  }),
+  z.object({
+    art: z.literal("sachbezug"),
+    bezeichnung: z.string().trim().min(1, "Der Sachbezug braucht eine Bezeichnung.").max(80),
+    lohnwert: centOderNull,
+    umsatzsteuerwert: centOderNull,
   }),
 ]);
 
@@ -67,7 +76,11 @@ export function bezuegeAus(bestandteile: readonly Bestandteil[]): Bezuege {
   const e = einmalzahlungAus(bestandteile);
   return {
     einmalzahlung: e ? { art: e.art, bezeichnung: e.bezeichnung, betrag: e.betrag, jahresarbeitslohn: e.geschaetzt ? null : e.jahresarbeitslohn } : null,
-    leistungen: bestandteile.flatMap((b) => (b.leistung ? [eintragAus(b.leistung, b.betrag)] : [])),
+    // In der eingetragenen Reihenfolge: Beim Festschreiben muss dieselbe Rechnung herauskommen
+    leistungen: bestandteile.flatMap((b) => {
+      const sachbezug = sachbezugAus([b]);
+      return b.leistung ? [eintragAus(b.leistung, b.betrag)] : sachbezug ? [{ art: "sachbezug" as const, ...sachbezug }] : [];
+    }),
   };
 }
 
@@ -127,18 +140,26 @@ export async function bezuegeEingabe(tx: Tx, e: Employee, m: Lohnmonat, entgelt:
   const abrechnungen = await andereAbrechnungen(tx, e.id, m);
   const erholungBisher = abrechnungen.reduce((s, a) => s + leistungVon(a.bestandteile, "erholung"), 0);
   const leistungen = bezuege.leistungen.map((l) => (l.art === "erholung" ? { ...l, bisher: erholungBisher } : l));
-  const { einmalzahlung, hinweise } = einmalzahlungEingabe(e, m, entgelt, bezuege.einmalzahlung, abrechnungen);
+  const eingetragen = bezuege.leistungen.reduce((s, l) => s + (l.art === "sachbezug" ? l.lohnwert : 0), 0);
+  const sachbezugIm = (monat: number) => dienstwagenIm(e, m.year, monat) + (monat >= m.month ? eingetragen : 0);
+  const { einmalzahlung, hinweise } = einmalzahlungEingabe(e, m, { entgelt, sachbezugIm }, bezuege.einmalzahlung, abrechnungen);
   return { eingabe: { zahltag: m.zahltag, leistungen, ...(einmalzahlung ? { einmalzahlung } : {}) }, hinweise };
 }
 
+/** Laufender Lohn des Monats, der gerechnet wird */
+interface Laufend {
+  entgelt: number;
+  /** Je Monat; der eingetragene Sachbezug zählt auch für die folgenden Monate ohne Abrechnung */
+  sachbezugIm: (monat: number) => number;
+}
+
 /** Der schon abgerechnete Lohn des Jahres gehört immer zum Jahresarbeitslohn (R 39b.6 LStR) */
-function zuNiedrig(jahresarbeitslohn: number, e: Employee, m: Lohnmonat, entgelt: number, abrechnungen: AndereAbrechnung[]): string[] {
+function zuNiedrig(jahresarbeitslohn: number, m: Lohnmonat, laufend: Laufend, abrechnungen: AndereAbrechnung[]): string[] {
   const monate = abrechnungen.map((a) => a.monat).filter((monat) => monat < m.month);
   const { betrag } = voraussichtlicherJahresarbeitslohn({
     monat: m.month,
-    entgelt,
+    ...laufend,
     monatsgehalt: 0,
-    sachbezugIm: (monat) => dienstwagenIm(e, m.year, monat),
     beschaeftigt: [...monate, m.month],
     abrechnungen,
   });
@@ -152,27 +173,26 @@ function zuNiedrig(jahresarbeitslohn: number, e: Employee, m: Lohnmonat, entgelt
 function einmalzahlungEingabe(
   e: Employee,
   m: Lohnmonat,
-  entgelt: number,
+  laufend: Laufend,
   z: Bezuege["einmalzahlung"],
   abrechnungen: AndereAbrechnung[],
 ): Pick<Zusatz, "einmalzahlung"> & { hinweise: string[] } {
   if (!z) return { hinweise: [] };
   if (z.jahresarbeitslohn !== null) {
     const { jahresarbeitslohn } = z;
-    return { einmalzahlung: { ...z, jahresarbeitslohn, geschaetzt: false }, hinweise: zuNiedrig(jahresarbeitslohn, e, m, entgelt, abrechnungen) };
+    return { einmalzahlung: { ...z, jahresarbeitslohn, geschaetzt: false }, hinweise: zuNiedrig(jahresarbeitslohn, m, laufend, abrechnungen) };
   }
   const monate = monateMitLohn(e, m.year);
   const { betrag, ohneAbrechnung } = voraussichtlicherJahresarbeitslohn({
     monat: m.month,
-    entgelt,
+    ...laufend,
     monatsgehalt: e.monatsgehalt,
-    sachbezugIm: (monat) => dienstwagenIm(e, m.year, monat),
     beschaeftigt: monate.map(({ monat }) => monat),
     abrechnungen,
   });
   const teilmonate = monate.flatMap(({ monat, teilweise }) => (teilweise && !abrechnungen.some((a) => a.monat === monat) ? [monat] : []));
   const hinweise = [
-    `Voraussichtlicher Jahresarbeitslohn ohne ${z.bezeichnung}: ${formatEuro(betrag)}, aus den Abrechnungen ${m.year} und dem Monatsgehalt für die übrigen Monate.`,
+    `Voraussichtlicher Jahresarbeitslohn ohne ${z.bezeichnung}: ${formatEuro(betrag)}, aus den Abrechnungen ${m.year} und dem Monatsgehalt${laufend.sachbezugIm(m.month) > 0 ? " mit dem Sachbezug" : ""} für die übrigen Monate.`,
     ...(ohneAbrechnung.length > 0
       ? [
           `Ohne Abrechnung in Haben und deshalb mit dem Monatsgehalt gezählt: ${monatsliste(m.year, ohneAbrechnung)}. War der Lohn dort anders, trag den Jahresarbeitslohn selbst ein.`,
@@ -212,8 +232,8 @@ export async function uebernommeneLeistungen(tx: Tx, employeeId: string, year: n
 export const NICHT_UEBERNOMMEN = "Aus der vorigen Abrechnung nicht übernommen: ";
 
 /**
- * Rechnet mit den übernommenen Leistungen. Was nach einer Änderung der Stammdaten nicht mehr geht (etwa pauschal versteuerte
- * mit Kirchensteuerpflicht), fällt mit einem Hinweis weg, statt den Entwurf zu verhindern: Nur dort ließe es sich entfernen.
+ * Rechnet mit den übernommenen Leistungen. Was nach einer Änderung der Stammdaten nicht mehr geht (etwa nach dem
+ * Wechsel in einen Minijob), fällt mit einem Hinweis weg, statt den Entwurf zu verhindern: Nur dort ließe es sich entfernen.
  */
 export function mitUebernommenen<R extends LohnabrechnungErgebnis>(
   leistungen: readonly LeistungEingabe[],
@@ -224,4 +244,15 @@ export function mitUebernommenen<R extends LohnabrechnungErgebnis>(
     ergebnis: rechne(einzeln.flatMap(({ l, r }) => (r.ok ? [l] : []))),
     hinweise: einzeln.flatMap(({ r }) => (r.ok ? [] : [`${NICHT_UEBERNOMMEN}${r.meldung}`])),
   };
+}
+
+/** Offene Entwürfe im Zeitraum, deren Sachbezug beim Festschreiben Umsatzsteuer in die Voranmeldung bringt */
+export async function entwuerfeMitUmsatzsteuer({ von, bis }: { von: string; bis: string }): Promise<number> {
+  const p = schema.payslips;
+  const letzterTag = sql`(make_date(${p.year}, ${p.month}, 1) + interval '1 month - 1 day')::date`;
+  const rows = await db
+    .select({ bestandteile: p.bestandteile })
+    .from(p)
+    .where(and(isNull(p.lockedAt), ohneAlteEntwuerfe(), sql`${letzterTag} between ${von} and ${bis}`));
+  return rows.filter((r) => sachbezugUmsatz(r.bestandteile) > 0).length;
 }

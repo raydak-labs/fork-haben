@@ -4,6 +4,7 @@ import {
   LOHN_KONTEN,
   monatsgrenzen,
   pauschaleSteuerGesamt,
+  sachbezugImBrutto,
   wiederkehrendeLeistungen,
   type Cents,
   type LohnAnteil,
@@ -11,7 +12,6 @@ import {
   type LohnLuecke,
   type LstaTurnus,
   kalenderjahr,
-  sachbezugKfzAus,
 } from "@haben/core";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -109,8 +109,8 @@ async function abrechnungenOhneStorno() {
 type Abrechnung = Awaited<ReturnType<typeof abrechnungenOhneStorno>>[number];
 type Mitarbeiter = typeof schema.employees.$inferSelect;
 
-/** Der Barlohn einer Abrechnung: Mit dem Monatsgehalt verglichen wird er, nicht das Brutto samt Sachbezug Dienstwagen (#2293) */
-const barlohn = (a: Pick<Abrechnung, "brutto" | "bestandteile">) => a.brutto - sachbezugKfzAus(a.bestandteile);
+/** Der Barlohn einer Abrechnung: Mit dem Monatsgehalt verglichen wird er, nicht das Brutto samt Sachbezug (#2293) */
+const barlohn = (a: Pick<Abrechnung, "brutto" | "bestandteile">) => a.brutto - sachbezugImBrutto(a.bestandteile);
 
 /**
  * Ein ganzer Monat ohne Abrechnung: aus den Stammdaten und den monatlichen Leistungen der vorigen Abrechnung gerechnet,

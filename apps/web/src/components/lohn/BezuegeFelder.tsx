@@ -13,6 +13,7 @@ import {
   type LeistungArt,
   leistungVon,
   parseEuro,
+  sachbezugAus,
 } from "@haben/core";
 import type { entwurfNeuBerechnenFn } from "../../server/functions/lohn.ts";
 import { Field } from "../Field.tsx";
@@ -33,6 +34,9 @@ export interface BezuegeWerte {
   mahlzeiten: string;
   essenZuschuss: string;
   essenEigenanteil: string;
+  sachbezugLohnwert: string;
+  sachbezugUmsatzsteuerwert: string;
+  sachbezugBezeichnung: string;
 }
 
 export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte {
@@ -41,6 +45,7 @@ export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte
     const betrag = leistungVon(bestandteile, art);
     return betrag > 0 ? formatDecimal(betrag) : "";
   };
+  const sachbezug = sachbezugAus(bestandteile);
   const essen = bestandteile.find((b) => b.leistung?.essen)?.leistung?.essen;
   return {
     einmalArt: e?.art ?? "",
@@ -53,6 +58,9 @@ export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte
     mahlzeiten: essen ? String(essen.mahlzeiten) : "",
     essenZuschuss: essen ? formatDecimal(essen.zuschuss) : "",
     essenEigenanteil: essen?.eigenanteil ? formatDecimal(essen.eigenanteil) : "",
+    sachbezugLohnwert: sachbezug ? formatDecimal(sachbezug.lohnwert) : "",
+    sachbezugUmsatzsteuerwert: sachbezug ? formatDecimal(sachbezug.umsatzsteuerwert) : "",
+    sachbezugBezeichnung: sachbezug?.bezeichnung ?? "",
   };
 }
 
@@ -75,7 +83,21 @@ export function leseBezuege(w: BezuegeWerte): Gelesen<{ bezuege: Bezuege }> {
   }
   const essen = leseEssen(w);
   if (!essen.ok) return essen;
-  return { ok: true, bezuege: { einmalzahlung: einmal.einmalzahlung, leistungen: [...leistungen, ...essen.leistung] } };
+  const sachbezug = leseSachbezug(w);
+  if (!sachbezug.ok) return sachbezug;
+  return { ok: true, bezuege: { einmalzahlung: einmal.einmalzahlung, leistungen: [...leistungen, ...essen.leistung, ...sachbezug.leistung] } };
+}
+
+function leseSachbezug(w: BezuegeWerte): Gelesen<{ leistung: NonNullable<Bezuege["leistungen"]> }> {
+  // Ohne Wert für die Lohnsteuer sind die beiden anderen Felder ausgeblendet; was dort noch steht, zählt nicht
+  if (!w.sachbezugLohnwert.trim()) return { ok: true, leistung: [] };
+  const lohnwert = parseEuro(w.sachbezugLohnwert);
+  if (lohnwert === null || lohnwert < 0)
+    return { ok: false, meldung: amountError("den Wert des Sachbezugs für die Lohnsteuer", undefined, { optional: true }) };
+  const umsatzsteuerwert = parseEuro(w.sachbezugUmsatzsteuerwert);
+  if (umsatzsteuerwert === null || umsatzsteuerwert < 0)
+    return { ok: false, meldung: "Trag den Wert des Sachbezugs für die Umsatzsteuer ein, ohne Umsatzsteuer 0,00." };
+  return { ok: true, leistung: [{ art: "sachbezug", bezeichnung: w.sachbezugBezeichnung.trim() || "Sachbezug", lohnwert, umsatzsteuerwert }] };
 }
 
 function leseEssen(w: BezuegeWerte): Gelesen<{ leistung: NonNullable<Bezuege["leistungen"]> }> {
@@ -180,6 +202,49 @@ export function LeistungFelder({ w, set }: FelderProps) {
             hint="Was die Person selbst dazuzahlt; er mindert die pauschale Steuer. Bei verschiedenen Mahlzeiten der kleinste"
           >
             {(control) => <input {...control} inputMode="decimal" value={w.essenEigenanteil} onChange={(e) => set({ essenEigenanteil: e.target.value })} />}
+          </Field>
+        </>
+      )}
+      <SachbezugFelder w={w} set={set} />
+    </>
+  );
+}
+
+function SachbezugFelder({ w, set }: FelderProps) {
+  return (
+    <>
+      <Field
+        label="Steuerpflichtiger Sachbezug im Monat (optional)"
+        hint="Wert für die Lohnsteuer, etwa für ein überlassenes Fahrzeug. Er erhöht Brutto und Lohnsteuer, ausgezahlt wird er nicht"
+      >
+        {(control) => <input {...control} inputMode="decimal" value={w.sachbezugLohnwert} onChange={(e) => set({ sachbezugLohnwert: e.target.value })} />}
+      </Field>
+      {w.sachbezugLohnwert.trim() && (
+        <>
+          <Field
+            label="Wert des Sachbezugs für die Umsatzsteuer"
+            hint="Brutto; Haben rechnet 19 % heraus. Bei Elektrofahrzeugen vom vollen Listenpreis. Ohne Umsatzsteuer 0,00"
+          >
+            {(control) => (
+              <input
+                {...control}
+                inputMode="decimal"
+                placeholder="0,00"
+                value={w.sachbezugUmsatzsteuerwert}
+                onChange={(e) => set({ sachbezugUmsatzsteuerwert: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Bezeichnung des Sachbezugs (optional)" hint="So steht er in der Entgeltabrechnung">
+            {(control) => (
+              <input
+                {...control}
+                maxLength={80}
+                placeholder="Sachbezug"
+                value={w.sachbezugBezeichnung}
+                onChange={(e) => set({ sachbezugBezeichnung: e.target.value })}
+              />
+            )}
           </Field>
         </>
       )}

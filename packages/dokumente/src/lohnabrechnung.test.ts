@@ -143,6 +143,17 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     ]);
   });
 
+  it("Sachbezug: im Brutto und nach dem Netto wieder abgezogen", () => {
+    const leistungen = [{ art: "sachbezug", bezeichnung: "E-Roller", lohnwert: 3_00, umsatzsteuerwert: 12_00 }] as const;
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten: GGF, geburtsdatum: "1980-04-12", bundesland: "HB", leistungen });
+    if (!r.ok) throw new Error(r.meldung);
+    const data = lohnabrechnungPdfData(dokument(GGF, { bestandteile: r.bestandteile, betraege: { ...r, zuschuss: 0, sachbezug: 0 } }));
+    expect(data.bezuege[1]).toMatchObject({ label: "E-Roller", art: "laufend", steuer: "ja", gesamt: "ja", value: formatEuro(3_00) });
+    expect(data.brutto.at(-1)).toEqual({ label: "Gesamtbrutto", value: formatEuro(6003_00) });
+    expect(data.leistungen).toEqual([{ label: "E-Roller, als Sachbezug schon erhalten", value: formatEuro(-3_00) }]);
+    expect(data.auszahlung.value).toBe(formatEuro(r.netto - 3_00));
+  });
+
   it("Minijob: pauschal besteuert, Abzug nur der RV-Anteil, Abgaben des Arbeitgebers zur Information", () => {
     const data = lohnabrechnungPdfData(
       dokument({ ...GGF, art: "minijob", monatsgehalt: 603_00, konfession: null, kv: { art: "gesetzlich", zusatzbeitrag: 0 } }),
@@ -272,7 +283,7 @@ describe("Lohnkonto als PDF", () => {
 
   it("Sachbezug Dienstwagen in eigener Spalte neben dem Brutto, mit Hinweis zu Zeitraum, Wert und Entgelt (§ 4 Abs. 2 Nr. 3 LStDV, #2293)", async () => {
     const ohne = lohnkontoPdfData(doc);
-    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nDienstwagen"]);
+    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nSachbezug"]);
     expect(ohne.zeilen[0]?.slice(4, 6)).toEqual(["6.000,00", "0,00"]);
     expect(ohne.hinweise.join(" ")).not.toContain("Sachbezug Dienstwagen:");
     const zeile = { ...konto.zeilen[0]!, brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 };

@@ -7,15 +7,15 @@ description: >-
 
 # Buchung der Lohnabrechnung
 
-Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel außer am Erlös aus dem [Sachbezug](#mit-dienstwagen). Beschreibung: `Lohn <Monat> · <Name>`.
+Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel außer am Erlös aus einem [Sachbezug](#mit-dienstwagen). Beschreibung: `Lohn <Monat> · <Name>`.
 
-Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN` und `LOHN_BESTANDTEIL_KONTEN` in `packages/core/src/lohn-buchung.ts`).
+Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN`, `LOHN_BESTANDTEIL_KONTEN` und `LOHN_SACHBEZUG_KONTEN` in `packages/core/src/lohn-buchung.ts`).
 
 ## Konten
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
-| 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto ohne Tantieme | |
+| 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto ohne Tantieme und Sachbezug | |
 | 4126 Tantiemen Gesellschafter-Geschäftsführer | 6026 | Tantieme | |
 | 4147 Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer | 6067 | [Leistungen neben dem Gehalt](lohn-abrechnung.md#leistungen-neben-dem-gehalt) | |
 | 4196 Pauschale Steuer für Gesellschafter-Geschäftsführer | 6037 | pauschale Lohnsteuer mit Soli und Kirchensteuer darauf | |
@@ -63,6 +63,19 @@ Beispiel Gesellschafter-Geschäftsführerin mit 5.500,00 € Barlohn und Dienstw
 | 1776 Umsatzsteuer 19 % | | 79,83 |
 
 In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und Gehälter (`staff.salaries.inKind`), der Erlös auf den Sachbezug aus Kfz-Gestellung unter den sonstigen Erträgen (`otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`).
+
+## Mit eingetragenem Sachbezug
+
+Einen [Sachbezug mit eingetragenem Wert](lohn-abrechnung.md#steuerpflichtiger-sachbezug) bucht Haben auf dieselben Konten. Der Erlös richtet sich nach dem Wert für die Umsatzsteuer. Den Unterschied zum Wert für die Lohnsteuer nimmt 8610 bzw. 4946 auf, den Gewinn mindert so nur die Umsatzsteuer. Beispiel mit 3,00 € für die Lohnsteuer und 12,00 € brutto für die Umsatzsteuer:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 4153 Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer | 6073 | 3,00 | |
+| 8610 Verrechnete sonstige Sachbezüge | 4946 | 9,00 | |
+| 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | 4947 | | 10,08 |
+| 1776 Umsatzsteuer 19 % | 3806 | | 1,92 |
+
+Ohne Umsatzsteuer steht der ganze Lohnwert bei 8610 bzw. 4946 im Haben, als Kleinunternehmer der Wert für die Umsatzsteuer bei 8614 bzw. 4949. 8611 bzw. 4947 nimmt Haben für jeden Sachbezug zu 19 %, auch wenn er kein Fahrzeug ist. In der E-Bilanz steht 8610 bzw. 4946 bei den übrigen Sachbezügen (`otherOpRevenue.ownConsumption.nonCashBenefitsOther`).
 
 ## Storno und Zahlung
 
