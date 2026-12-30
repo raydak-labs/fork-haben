@@ -66,7 +66,7 @@ In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und G
 
 ## Mit eingetragenem Sachbezug
 
-Einen [Sachbezug mit eingetragenem Wert](lohn-abrechnung.md#steuerpflichtiger-sachbezug) bucht Haben auf dieselben Konten. Der Erlös richtet sich nach dem Wert für die Umsatzsteuer. Den Unterschied zum Wert für die Lohnsteuer nimmt 8610 bzw. 4946 auf, den Gewinn mindert so nur die Umsatzsteuer. Beispiel mit 3,00 € für die Lohnsteuer und 12,00 € brutto für die Umsatzsteuer:
+Ein [Fahrzeug mit eingetragenen Werten](lohn-abrechnung.md#überlassenes-fahrzeug) bucht Haben auf dieselben Konten. Der Erlös richtet sich nach dem Wert für die Umsatzsteuer. Den Unterschied zum Wert für die Lohnsteuer nimmt 8610 bzw. 4946 auf, den Gewinn mindert so nur die Umsatzsteuer. Beispiel mit 3,00 € für die Lohnsteuer und 12,00 € brutto für die Umsatzsteuer:
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ Einen [Sachbezug mit eingetragenem Wert](lohn-abrechnung.md#steuerpflichtiger-sa
 | 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | 4947 | | 10,08 |
 | 1776 Umsatzsteuer 19 % | 3806 | | 1,92 |
 
-Ohne Umsatzsteuer steht der ganze Lohnwert bei 8610 bzw. 4946 im Haben, als Kleinunternehmer der Wert für die Umsatzsteuer bei 8614 bzw. 4949. 8611 bzw. 4947 nimmt Haben für jeden Sachbezug zu 19 %, auch wenn er kein Fahrzeug ist. In der E-Bilanz steht 8610 bzw. 4946 bei den übrigen Sachbezügen (`otherOpRevenue.ownConsumption.nonCashBenefitsOther`).
+Ohne Umsatzsteuer steht der ganze Lohnwert bei 8610 bzw. 4946 im Haben, als Kleinunternehmer der Wert für die Umsatzsteuer bei 8614 bzw. 4949. In der E-Bilanz steht 8610 bzw. 4946 bei den übrigen Sachbezügen (`otherOpRevenue.ownConsumption.nonCashBenefitsOther`).
 
 ## Storno und Zahlung
 
@@ -91,8 +91,6 @@ Hast du im Vorjahr eine Rückstellung für die Tantieme gebildet, war der Aufwan
 | --- | --- | --- | --- |
 | Konto der Rückstellung, etwa 0970 | etwa 3070 | Tantieme laut Rückstellung | |
 | 4126 | 6026 | | Tantieme laut Rückstellung |
-
-Deshalb ist dieses Konto anders als die übrigen Lohnkonten für manuelle Buchungen offen.
 
 ## Minijobs und Berufsgenossenschaft
 

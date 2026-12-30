@@ -11,7 +11,7 @@ description: >-
 
 Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze-lohn.md#buchung-der-lohnabrechnung).
 
-Einen Sachbezug, vom [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) oder [eingetragen](buchhaltung-buchungssaetze-lohn.md#mit-eingetragenem-sachbezug), bucht Haben als eigenen Personalaufwand und zugleich als Erlös mit Umsatzsteuer.
+Einen Sachbezug, vom [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) oder [eingetragen](buchhaltung-buchungssaetze-lohn.md#mit-eingetragenem-sachbezug), bucht Haben als eigenen Personalaufwand und zugleich als Erlös, in der Regel mit Umsatzsteuer.
 
 **Bezahlen** ordnest du im [Bankabgleich](bank-direkt-buchen.md) mit **Direkt buchen** zu:
 
@@ -37,7 +37,7 @@ Nicht gebucht werden die Beiträge zur Berufsgenossenschaft (jährlich nach Besc
 
 ## Zahlungen vorbereiten
 
-Sobald eine Abrechnung festgeschrieben ist, erzeugst du unter **Personal › Lohn** im abgerechneten Monat eine SEPA-Datei (pain.001) für dein Online-Banking: Konto und Ausführungsdatum wählen, Personen ankreuzen, **SEPA-Datei erzeugen**.
+Sobald eine Abrechnung festgeschrieben ist, erzeugst du unter **Personal › Lohn** im abgerechneten Monat eine SEPA-Datei (pain.001) für dein Online-Banking: Konto und Ausführungsdatum wählen, Personen ankreuzen, **SEPA-Datei erzeugen**. Die Datei überweist alle am selben Tag; haben die ausgewählten Abrechnungen verschiedene Zahltage, weist Haben darauf hin.
 
 Überwiesen wird die Auszahlung an die IBAN aus den Stammdaten, mit dem Verwendungszweck „Lohn“ samt Monat. Hat sich eine IBAN geändert, seit du die Seite geöffnet hast, entsteht keine Datei: Lad die Seite neu und prüf sie.
 

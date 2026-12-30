@@ -27,7 +27,7 @@ Was Haben nicht sicher einordnen kann, etwa alte freie Befreiungstexte, Zinsertr
 
 Eine [manuelle Buchung](buchhaltung-manuell.md) von der Kasse auf inländische Erlöskonten zählt am Buchungstag, wenn jede Erlöszeile den Steuerschlüssel **KU** trägt.
 
-Ein Sachbezug einer Lohnabrechnung, vom [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) oder [eingetragen](lohn-abrechnung.md#steuerpflichtiger-sachbezug), zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz; ein Storno zieht ihn wieder ab.
+Ein Sachbezug einer Lohnabrechnung, vom [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) oder [eingetragen](lohn-abrechnung.md#überlassenes-fahrzeug), zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz; ein Storno zieht ihn wieder ab.
 
 > [!IMPORTANT]
 > Die Grundlage ist weder der EÜR-Gewinn noch die Summe ausgestellter Rechnungen; fehlende Geschäftsvorgänge musst du weiterhin erfassen.
