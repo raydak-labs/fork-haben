@@ -2,8 +2,9 @@ import type { Bestandteil } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type Abrechnung, AbrechnungKarte } from "./AbrechnungKarte.tsx";
-import { bezuegeWerte, leseBezuege } from "./BezuegeFelder.tsx";
+import type { Abrechnung } from "./abrechnung-fakten.ts";
+import { AbrechnungKarte } from "./AbrechnungKarte.tsx";
+import { bezuegeKurz, bezuegeWerte, leseBezuege } from "./bezuege-werte.ts";
 
 // Die Server-Funktionen brauchen die Umgebung der App; geprüft wird hier nur das Markup des Entwurfs
 vi.mock("../../server/functions/lohn.ts", () => ({
@@ -50,14 +51,13 @@ const EINMAL = {
 describe("Bezüge im Formular", () => {
   it("liest die Felder und stellt sie aus der Abrechnung wieder her", () => {
     const w = bezuegeWerte([...entwurf.bestandteile, EINMAL]);
-    expect(leseBezuege(w)).toEqual({
-      ok: true,
+    expect(leseBezuege(w)).toMatchObject({
       bezuege: { einmalzahlung: { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 2000000, jahresarbeitslohn: 3600000 }, leistungen: [] },
     });
     expect(leseBezuege({ ...w, einmalBezeichnung: " ", jahresarbeitslohn: "" })).toMatchObject({
       bezuege: { einmalzahlung: { bezeichnung: "Tantieme", jahresarbeitslohn: null } },
     });
-    expect(leseBezuege(bezuegeWerte(entwurf.bestandteile))).toEqual({ ok: true, bezuege: { einmalzahlung: null, leistungen: [] } });
+    expect(leseBezuege(bezuegeWerte(entwurf.bestandteile))).toMatchObject({ bezuege: { einmalzahlung: null, leistungen: [] } });
     const internet = { bezeichnung: "Internetzuschuss", betrag: 5000, leistung: { art: "internet" } } as unknown as Bestandteil;
     expect(leseBezuege(bezuegeWerte([...entwurf.bestandteile, internet]))).toMatchObject({ bezuege: { leistungen: [{ art: "internet", betrag: 5000 }] } });
   });
@@ -67,18 +67,67 @@ describe("Bezüge im Formular", () => {
     const b = { bezeichnung: "Essenszuschuss", betrag: 11505, leistung: { art: "essen", essen } } as unknown as Bestandteil;
     const werte = bezuegeWerte([b]);
     expect(leseBezuege(werte)).toMatchObject({ bezuege: { leistungen: [{ art: "essen", ...essen }] } });
-    expect(leseBezuege({ ...werte, mahlzeiten: "" })).toMatchObject({ ok: true, bezuege: { leistungen: [] } });
+    expect(leseBezuege({ ...werte, mahlzeiten: "", essenZuschuss: "x" })).toMatchObject({ bezuege: { leistungen: [] }, fehler: { essenZuschuss: null } });
   });
 
   it.each([
-    ["Betrag", { einmalBetrag: "viel" }, /Betrag der Einmalzahlung/],
-    ["negativer Betrag", { einmalBetrag: "-5" }, /Betrag der Einmalzahlung/],
-    ["Jahresarbeitslohn", { jahresarbeitslohn: "x" }, /Jahresarbeitslohn/],
-    ["Internetzuschuss", { internet: "x" }, /Internetzuschuss/],
-    ["Mahlzeiten", { mahlzeiten: "viele" }, /Zahl der bezuschussten Mahlzeiten/],
-    ["Essenszuschuss", { mahlzeiten: "15" }, /Essenszuschuss je Mahlzeit/],
-  ])("%s nicht lesbar: Meldung statt Senden", (_, mehr, meldung) => {
-    expect(leseBezuege({ ...bezuegeWerte([EINMAL]), ...mehr })).toEqual({ ok: false, meldung: expect.stringMatching(meldung) });
+    ["Betrag", { einmalBetrag: "viel" }, { einmalBetrag: /Betrag der Einmalzahlung/ }],
+    ["negativer Betrag", { einmalBetrag: "-5" }, { einmalBetrag: /Betrag der Einmalzahlung/ }],
+    ["fehlender Betrag", { einmalBetrag: "" }, { einmalBetrag: /Betrag der Einmalzahlung/ }],
+    ["Jahresarbeitslohn", { jahresarbeitslohn: "x" }, { jahresarbeitslohn: /Jahresarbeitslohn/ }],
+    ["Internetzuschuss", { internet: "x" }, { internet: /Internetzuschuss/ }],
+    ["Mahlzeiten und ihr Zuschuss", { mahlzeiten: "viele" }, { mahlzeiten: /Zahl der bezuschussten Mahlzeiten/, essenZuschuss: /Essenszuschuss je Mahlzeit/ }],
+    ["Eigenanteil", { mahlzeiten: "15", essenZuschuss: "7", essenEigenanteil: "-1" }, { essenEigenanteil: /Eigenanteil/ }],
+    [
+      "Fahrzeug ohne Wert für die Umsatzsteuer",
+      { sachbezugLohnwert: "3" },
+      { sachbezugUmsatzsteuerwert: /Umsatzsteuer ein, etwa 240,00, ohne Umsatzsteuer 0,00\.$/ },
+    ],
+    ["Fahrzeug", { sachbezugLohnwert: "x", sachbezugUmsatzsteuerwert: "0,00" }, { sachbezugLohnwert: /Lohnsteuer/ }],
+  ])("%s nicht lesbar: die Meldung steht an genau diesen Feldern", (_, mehr, meldungen) => {
+    const { fehler } = leseBezuege({ ...bezuegeWerte([EINMAL]), ...mehr });
+    const gemeldet = Object.fromEntries(Object.entries(fehler).filter(([, meldung]) => meldung !== null));
+    expect(gemeldet).toEqual(Object.fromEntries(Object.entries(meldungen).map(([feld, muster]) => [feld, expect.stringMatching(muster)])));
+  });
+
+  it("verlangt den Jahresarbeitslohn nur nach dem Austritt und nimmt dort 0,00 an", () => {
+    const w = { ...bezuegeWerte([EINMAL]), jahresarbeitslohn: "" };
+    expect(leseBezuege(w).fehler.jahresarbeitslohn).toBeNull();
+    expect(leseBezuege(w, true).fehler.jahresarbeitslohn).toMatch(/Jahresarbeitslohn/);
+    expect(leseBezuege({ ...w, jahresarbeitslohn: "0,00" }, true)).toMatchObject({
+      bezuege: { einmalzahlung: { jahresarbeitslohn: 0 } },
+      fehler: { jahresarbeitslohn: null },
+    });
+  });
+
+  it("übernimmt eine Vorgabe nicht als eigene Bezeichnung, wenn die Art wechselt", () => {
+    const w = bezuegeWerte([{ ...EINMAL, bezeichnung: "Tantieme" }]);
+    expect(leseBezuege({ ...w, einmalArt: "sonstige" }).bezuege.einmalzahlung?.bezeichnung).not.toBe("Tantieme");
+  });
+
+  it("nennt in den zugeklappten Zeilen, was eingetragen ist", () => {
+    const leer = bezuegeWerte([]);
+    expect(bezuegeKurz(leer)).toEqual({ einmalzahlung: "keine", leistungen: "keine", fahrzeug: "keins" });
+    const voll = {
+      ...bezuegeWerte([EINMAL]),
+      internet: "40",
+      gutschein: "50",
+      mahlzeiten: "15",
+      essenZuschuss: "7",
+      sachbezugLohnwert: "3",
+      sachbezugBezeichnung: "E-Roller",
+    };
+    const kurz = Object.values(bezuegeKurz(voll)).map((text) => text.replace(/\u00a0/g, " "));
+    expect(kurz).toEqual(["Tantieme 2025 20.000,00 €", "Internetzuschuss 40,00 €, Gutschein 50,00 €, Essenszuschuss 105,00 €", "E-Roller 3,00 €"]);
+  });
+
+  it("führt den Gutschein unter der Auszahlung, damit die Beträge darüber aufgehen", () => {
+    const gutschein = { bezeichnung: "Gutschein (Sachbezug)", betrag: 5000, leistung: { art: "gutschein", pauschal: 0 } } as unknown as Bestandteil;
+    const html = renderToStaticMarkup(
+      createElement(AbrechnungKarte, { p: { ...entwurf, bestandteile: [...entwurf.bestandteile, gutschein] }, nummer: 1, name: "Erika Muster" }),
+    );
+    const zeilen = [...html.matchAll(/<th scope="row"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(zeilen.indexOf("Gutschein (Sachbezug), steuerfrei, nicht ausgezahlt")).toBeGreaterThan(zeilen.indexOf("Auszahlung"));
   });
 
   it("zeigt die Felder nur beim Gesellschafter-Geschäftsführer", () => {
