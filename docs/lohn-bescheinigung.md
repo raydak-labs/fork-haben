@@ -48,6 +48,7 @@ Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht 
 - ein Wechsel zwischen Minijob mit Pauschsteuer und Lohnsteuer nach den ELStAM im selben Jahr,
 - Eintritt oder Austritt im Lauf eines Monats,
 - bei früheren Abrechnungen sozialversicherungspflichtig Beschäftigter ein Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, weil dann andere Regeln für die Zeilen 24 bis 26 gelten,
+- Steuerklasse VI mit privater Krankenversicherung,
 - Lohn, der als sonstiger Bezug eines anderen Jahres gilt, wie [bei der Anmeldung](lohn-steueranmeldung.md#nicht-unterstützt).
 
 ## Übermitteln

@@ -232,6 +232,13 @@ describe("lohnsteuerbescheinigung", () => {
     expect(bereit(eingabe(s)).pkvBasis).toEqual({ letzterMonat: 650_00, jahr: 7800_00 });
   });
 
+  it("Steuerklasse VI: gesetzlich versichert bescheinigt, privat versichert nicht unterstützt", () => {
+    const sechs: LohnStammdaten = { ...GGF, steuerklasse: 6 };
+    expect(bereit(eingabe(sechs)).merkmale).toMatchObject([{ steuerklasse: 6 }]);
+    const privat: LohnStammdaten = { ...sechs, kv: { art: "privat", basisbeitrag: 650_00, arbeitgeberzuschuss: 0 } };
+    expect(lohnsteuerbescheinigung(eingabe(privat))).toMatchObject({ status: "nicht-unterstuetzt", meldung: expect.stringContaining("Steuerklasse VI") });
+  });
+
   it("Minijob mit Pauschsteuer: keine Bescheinigung (§ 41b Abs. 6 EStG)", () => {
     const r = lohnsteuerbescheinigung(eingabe(MINIJOB));
     expect(r).toEqual({ status: "keine", meldung: expect.stringContaining("§ 41b Abs. 6 EStG") });

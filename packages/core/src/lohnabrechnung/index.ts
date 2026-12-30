@@ -63,7 +63,6 @@ function pruefeZeitraum(e: LohnabrechnungEingabe): Fehler | null {
 /** Fälle, die Haben je Beschäftigungsart nicht rechnet; gibt die erste Beanstandung zurück. `wagen` ist der Dienstwagen des Monats */
 function nichtUnterstuetzt(s: LohnStammdaten, wagen: LohnDienstwagen | null): string | null {
   const pruefungen: [boolean, string][] = [
-    [s.steuerklasse === 6, "Steuerklasse VI (weiteres Dienstverhältnis)"],
     [s.art === "ggf" && s.kv.art === "privat" && s.kv.arbeitgeberzuschuss > 0, "einem Zuschuss zur Krankenversicherung für Gesellschafter-Geschäftsführer"],
     [s.art === "minijob" && !s.minijob.pauschsteuer, "einem Minijob mit Lohnsteuer nach den ELStAM statt Pauschsteuer"],
     [s.art === "minijob" && wagen !== null, "einem Dienstwagen im Minijob"],

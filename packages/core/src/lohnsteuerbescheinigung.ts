@@ -133,6 +133,9 @@ function nichtUnterstuetzt(a: LstbAbrechnung, jahr: number): string | null {
   if (s.faktor !== 1000) return `Das Faktorverfahren (${monat}) bescheinigt Haben nicht.`;
   if (s.kv.art === "privat" && s.kv.arbeitgeberzuschuss > 0)
     return `Einen Zuschuss zur privaten Krankenversicherung (${monat}) bescheinigt Haben nicht (Zeile 24).`;
+  // Der PAP lässt private Beiträge in Klasse VI außer Ansatz (MVSPKVPV); was die Bescheinigung dann nennt, ist nicht belegt
+  if (s.steuerklasse === 6 && s.kv.art === "privat")
+    return `Steuerklasse VI mit privater Krankenversicherung (${monat}) bescheinigt Haben nicht (Beiträge zur privaten Basisabsicherung).`;
   // Über der BBG der KV (zugleich besondere Jahresarbeitsentgeltgrenze, § 6 Abs. 7 SGB V) kann die Versicherung freiwillig
   // sein. Verglichen wird das Entgelt mit der Grenze, nicht mit der Bemessung: Im Übergangsbereich ist die beitragspflichtige
   // Einnahme kleiner als das Entgelt (§ 20 Abs. 2a SGB IV), ohne dass die Grenze erreicht wäre.

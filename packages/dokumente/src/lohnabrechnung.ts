@@ -187,7 +187,7 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
       row("Beschäftigt seit", formatDate(d.eintritt)),
       ...(d.austritt ? [row("Beschäftigungsende", formatDate(d.austritt))] : []),
       row("Steuertage, SV-Tage", `${d.steuertage}, ${d.svTage}`),
-      row("Mehrfachbeschäftigung", "nein"),
+      row("Mehrfachbeschäftigung", d.steuer.steuerklasse === 6 ? "ja (Steuerklasse VI)" : "nein"),
     ],
     steuer: steuerZeilen(d),
     sv: svZeilen(d),

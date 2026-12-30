@@ -151,8 +151,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
     await monat(11, "2026-11-30");
     const [lst, beitraege] = [await summe("lst", 11), await summe("sv", 11)];
     expect(Math.min(lst, beitraege)).toBeGreaterThan(0);
-    // Steuerklasse VI und einen Minijob ohne Pauschsteuer rechnet Haben nicht, wie ein Jahr ohne Jahreswerte
-    await lohn.saveEmployee(ACTOR, erika, { ...GGF, steuerklasse: 6 });
+    // Das Faktorverfahren und einen Minijob ohne Pauschsteuer rechnet Haben nicht, wie ein Jahr ohne Jahreswerte
+    await lohn.saveEmployee(ACTOR, erika, { ...GGF, steuerklasse: 4, faktor: 900 });
     await lohn.saveEmployee(ACTOR, max, { ...AUSHILFE, pauschsteuer: false });
     const { posten } = await laden();
     expect(kurz(posten, "lohnsteuer").filter((z) => z[2] === "geschaetzt")).toEqual([
@@ -258,11 +258,19 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
       // November aus den Stammdaten gerechnet, gleiches Gehalt: gleicher Betrag
       ["2027-01-11", p!.lst + p!.soli + p!.kist, "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
     ]);
-    // Geschäftsführerinnen ohne SV im Februar 2027: Erika tritt aus (Teilmonat), Eva tritt ein (Steuerklasse VI rechnet Haben
+    // Geschäftsführerinnen ohne SV im Februar 2027: Erika tritt aus (Teilmonat), Eva tritt ein (das Faktorverfahren rechnet Haben
     // nicht, ohne frühere Abrechnung unbekannt). Zahltag und Lohnsteuer liegen nach dem Horizont, Beiträge haben sie keine
     const [erika] = await sql<{ id: string }[]>`select id from employees where nachname = 'Muster'`;
     await lohn.saveEmployee(ACTOR, erika!.id, { ...GGF, monatsgehalt: 15_000_00, austritt: "2027-02-15" });
-    await lohn.saveEmployee(ACTOR, null, { ...GGF, vorname: "Eva", nachname: "Neu", steuerId: MINIJOB.steuerId, steuerklasse: 6, eintritt: "2027-02-01" });
+    await lohn.saveEmployee(ACTOR, null, {
+      ...GGF,
+      vorname: "Eva",
+      nachname: "Neu",
+      steuerId: MINIJOB.steuerId,
+      steuerklasse: 4,
+      faktor: 900,
+      eintritt: "2027-02-01",
+    });
     expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise.filter((h) => h.includes("Februar 2027"))).toEqual([]);
     // Max tritt im Februar 2027 aus: Zahltag (10.03.) und Lohnsteuer liegen nach dem Horizont, seine Beiträge (24.02.) davor
     await lohn.saveEmployee(ACTOR, null, { ...AUSHILFE, austritt: "2027-02-15" });
