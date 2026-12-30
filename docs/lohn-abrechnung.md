@@ -46,11 +46,14 @@ Für einen Gesellschafter-Geschäftsführer ohne Kirchensteuerpflicht trägst du
 | Leistung | Höchstens | Was du brauchst |
 | --- | --- | --- |
 | Internetzuschuss (Satz 1 Nr. 5) | 50 € im Monat | eine schriftliche Erklärung, dass dir im Durchschnitt Kosten in dieser Höhe entstehen; sie gehört zum Lohnkonto (R 40.2 Abs. 5 LStR) |
+| Essenszuschuss für arbeitstägliche Mahlzeiten (Satz 1 Nr. 1) | 15 Mahlzeiten im Monat, je Mahlzeit 3,10 € über dem Sachbezugswert (2025: 7,50 €, 2026: 7,67 €, 2027: 7,80 €) | je Arbeitstag eine gekaufte Mahlzeit, die mindestens so viel kostet wie der Zuschuss; nicht an Tagen mit Urlaub, Krankheit oder Auswärtstätigkeit |
 | Erholungsbeihilfe (Satz 1 Nr. 3) | 156 € im Kalenderjahr | die Zahlung muss für die Erholung verwendet werden; halte das schriftlich fest |
 
 - Die Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
 - Der Internetzuschuss muss zusätzlich zum ohnehin geschuldeten Arbeitslohn kommen, eine Umwandlung von Gehalt geht nicht.
-- Den Internetzuschuss übernimmt der nächste Entwurf, die Erholungsbeihilfe nicht.
+- Den Internetzuschuss übernimmt der nächste Entwurf, die anderen Leistungen nicht.
+- Vom **Essenszuschuss** ist nur der Sachbezugswert abzüglich deines Eigenanteils zu versteuern, der Rest ist steuerfrei. Beispiel 2026: 15 Mahlzeiten mit 7,67 € Zuschuss und 3,00 € Eigenanteil sind 115,05 €. Davon versteuert die Firma 15 × 1,57 € = 23,55 € mit 5,88 € Lohnsteuer und 0,32 € Soli.
+- Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
 - Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41. Eine Anmeldung damit gibst du in Mein ELSTER ab.
 
 Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss über 50 € und die pauschale Kirchensteuer sind nicht unterstützt.
@@ -103,7 +106,7 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer (bei Leistungen einschließlich Soli) und die Beiträge zur Sozialversicherung;
+- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer (bei Leistungen einschließlich Soli), steuerfreie Bezüge und die Beiträge zur Sozialversicherung;
 - den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.

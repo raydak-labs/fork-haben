@@ -62,11 +62,19 @@ describe("Bezüge im Formular", () => {
     expect(leseBezuege(bezuegeWerte([...entwurf.bestandteile, internet]))).toMatchObject({ bezuege: { leistungen: [{ art: "internet", betrag: 5000 }] } });
   });
 
+  it("liest den Essenszuschuss und stellt ihn wieder her", () => {
+    const essen = { mahlzeiten: 15, zuschuss: 767, eigenanteil: 300 };
+    const b = { bezeichnung: "Essenszuschuss", betrag: 11505, leistung: { art: "essen", essen } } as unknown as Bestandteil;
+    expect(leseBezuege(bezuegeWerte([b]))).toMatchObject({ bezuege: { leistungen: [{ art: "essen", ...essen }] } });
+  });
+
   it.each([
     ["Betrag", { einmalBetrag: "viel" }, /Betrag der Einmalzahlung/],
     ["negativer Betrag", { einmalBetrag: "-5" }, /Betrag der Einmalzahlung/],
     ["Jahresarbeitslohn", { jahresarbeitslohn: "x" }, /Jahresarbeitslohn/],
     ["Internetzuschuss", { internet: "x" }, /Internetzuschuss/],
+    ["Mahlzeiten", { mahlzeiten: "viele" }, /Zahl der bezuschussten Mahlzeiten/],
+    ["Essenszuschuss", { mahlzeiten: "15" }, /Essenszuschuss je Mahlzeit/],
   ])("%s nicht lesbar: Meldung statt Senden", (_, mehr, meldung) => {
     expect(leseBezuege({ ...bezuegeWerte([EINMAL]), ...mehr })).toEqual({ ok: false, meldung: expect.stringMatching(meldung) });
   });

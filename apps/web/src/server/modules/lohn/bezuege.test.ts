@@ -151,6 +151,19 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     await expect(lohn.entwurfNeuBerechnen(actor, { id: september.id, leistungen: [erholung] })).rejects.toThrow(/schon 156,00 € abgerechnet/);
   });
 
+  it("Essenszuschuss: übersteht Festschreiben und Storno, das Lohnkonto trennt den steuerfreien Teil", async () => {
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
+    const p = await entwurf(id, 8);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [{ art: "essen", mahlzeiten: 15, zuschuss: 7_67, eigenanteil: 3_00 }] });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    // 15 × 7,67 = 115,05 €, davon 15 × (4,57 − 3,00) = 23,55 € pauschal: 5,88 € Lohnsteuer und 0,32 € Soli
+    const zeilen = async () => (await lohn.lohnkontoDesJahres(id, 2026))!.konto;
+    expect((await zeilen()).zeilen[0]).toMatchObject({ pauschalBrutto: 23_55, steuerfrei: 91_50, pauschsteuer: 6_20 });
+    await lohn.stornieren(actor, { id: p.id }, heute);
+    expect((await zeilen()).summe).toMatchObject({ pauschalBrutto: 0, steuerfrei: 0, pauschsteuer: 0 });
+    expect((await offen(id, 8)).auszahlung).toBe(6000_00 - 1289_33 + 115_05);
+  });
+
   it("weist eine Einmalzahlung mit Zahltag im Folgejahr ab, auch wenn sich der Zahltag erst danach ändert", async () => {
     const id = await lohn.saveEmployee(actor, null, GGF);
     const p = await entwurf(id, 12);

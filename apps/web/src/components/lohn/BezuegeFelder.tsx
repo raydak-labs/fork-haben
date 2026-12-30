@@ -5,6 +5,7 @@ import {
   type EinmalzahlungArt,
   einmalzahlungAus,
   ERHOLUNG_HOECHSTENS,
+  ESSEN_MAHLZEITEN,
   formatDecimal,
   formatEuro,
   INTERNET_HOECHSTENS,
@@ -27,6 +28,9 @@ export interface BezuegeWerte {
   jahresarbeitslohn: string;
   internet: string;
   erholung: string;
+  mahlzeiten: string;
+  essenZuschuss: string;
+  essenEigenanteil: string;
 }
 
 export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte {
@@ -35,6 +39,7 @@ export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte
     const betrag = leistungVon(bestandteile, art);
     return betrag > 0 ? formatDecimal(betrag) : "";
   };
+  const essen = bestandteile.find((b) => b.leistung?.essen)?.leistung?.essen;
   return {
     einmalArt: e?.art ?? "",
     einmalBezeichnung: e?.bezeichnung ?? "",
@@ -42,6 +47,9 @@ export function bezuegeWerte(bestandteile: readonly Bestandteil[]): BezuegeWerte
     jahresarbeitslohn: e && !e.geschaetzt ? formatDecimal(e.jahresarbeitslohn) : "",
     internet: leistung("internet"),
     erholung: leistung("erholung"),
+    mahlzeiten: essen ? String(essen.mahlzeiten) : "",
+    essenZuschuss: essen ? formatDecimal(essen.zuschuss) : "",
+    essenEigenanteil: essen?.eigenanteil ? formatDecimal(essen.eigenanteil) : "",
   };
 }
 
@@ -61,7 +69,20 @@ export function leseBezuege(w: BezuegeWerte): Gelesen<{ bezuege: Bezuege }> {
     if (!betrag || betrag < 0) return { ok: false, meldung: amountError(name, undefined, { optional: true }) };
     leistungen.push({ art, betrag });
   }
-  return { ok: true, bezuege: { einmalzahlung: einmal.einmalzahlung, leistungen } };
+  const essen = leseEssen(w);
+  if (!essen.ok) return essen;
+  return { ok: true, bezuege: { einmalzahlung: einmal.einmalzahlung, leistungen: [...leistungen, ...essen.leistung] } };
+}
+
+function leseEssen(w: BezuegeWerte): Gelesen<{ leistung: NonNullable<Bezuege["leistungen"]> }> {
+  if (!w.mahlzeiten.trim() && !w.essenZuschuss.trim()) return { ok: true, leistung: [] };
+  if (!/^\d{1,2}$/.test(w.mahlzeiten.trim()) || Number(w.mahlzeiten) === 0)
+    return { ok: false, meldung: "Trag die Zahl der bezuschussten Mahlzeiten ein, etwa 15." };
+  const zuschuss = parseEuro(w.essenZuschuss);
+  if (!zuschuss || zuschuss < 0) return { ok: false, meldung: amountError("den Essenszuschuss je Mahlzeit", 7_00) };
+  const eigenanteil = w.essenEigenanteil.trim() ? parseEuro(w.essenEigenanteil) : 0;
+  if (eigenanteil === null || eigenanteil < 0) return { ok: false, meldung: amountError("den Eigenanteil je Mahlzeit", 3_00, { optional: true }) };
+  return { ok: true, leistung: [{ art: "essen", mahlzeiten: Number(w.mahlzeiten), zuschuss, eigenanteil }] };
 }
 
 function leseEinmalzahlung(w: BezuegeWerte): Gelesen<{ einmalzahlung: Bezuege["einmalzahlung"] }> {
@@ -123,6 +144,24 @@ export function BezuegeFelder({ w, set }: { w: BezuegeWerte; set: (mehr: Partial
       <Field label="Erholungsbeihilfe (optional)" hint={`Pauschal versteuert, höchstens ${formatEuro(ERHOLUNG_HOECHSTENS)} im Kalenderjahr`}>
         {(control) => <input {...control} inputMode="decimal" value={w.erholung} onChange={(e) => set({ erholung: e.target.value })} />}
       </Field>
+      <Field label="Bezuschusste Mahlzeiten (optional)" hint={`Eine je Arbeitstag, höchstens ${ESSEN_MAHLZEITEN} im Monat`}>
+        {(control) => <input {...control} inputMode="numeric" value={w.mahlzeiten} onChange={(e) => set({ mahlzeiten: e.target.value })} />}
+      </Field>
+      {w.mahlzeiten.trim() && (
+        <>
+          <Field label="Essenszuschuss je Mahlzeit" hint="Höchstens 3,10 € über dem Sachbezugswert und nie mehr als die Mahlzeit kostet">
+            {(control) => (
+              <input {...control} inputMode="decimal" placeholder="0,00" value={w.essenZuschuss} onChange={(e) => set({ essenZuschuss: e.target.value })} />
+            )}
+          </Field>
+          <Field
+            label="Eigenanteil je Mahlzeit (optional)"
+            hint="Was die Person selbst dazuzahlt; er mindert die pauschale Steuer. Bei verschiedenen Mahlzeiten der kleinste"
+          >
+            {(control) => <input {...control} inputMode="decimal" value={w.essenEigenanteil} onChange={(e) => set({ essenEigenanteil: e.target.value })} />}
+          </Field>
+        </>
+      )}
     </div>
   );
 }
