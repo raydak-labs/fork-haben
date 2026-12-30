@@ -88,6 +88,13 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     ]);
   });
 
+  it("nennt in Steuerklasse VI die Mehrfachbeschäftigung", () => {
+    const d = dokument(GGF);
+    expect(lohnabrechnungPdfData(d).person).toContainEqual({ label: "Mehrfachbeschäftigung", value: "nein" });
+    const sechs = lohnabrechnungPdfData({ ...d, steuer: { ...d.steuer, steuerklasse: 6 } });
+    expect(sechs.person).toContainEqual({ label: "Mehrfachbeschäftigung", value: "ja (Steuerklasse VI)" });
+  });
+
   it("Bezüge mit Art und Wirkung auf die Bruttoentgelte, Abzüge, Netto und Auszahlung (§ 1 Abs. 2 EntgBV)", () => {
     const data = lohnabrechnungPdfData(dokument(GGF));
     expect(data.bezuege).toEqual([{ label: "Geschäftsführergehalt", art: "laufend", steuer: "ja", sv: "nein", gesamt: "ja", value: "6.000,00 €" }]);

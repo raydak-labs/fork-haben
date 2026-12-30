@@ -158,7 +158,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit Lohn und Eröffnung (Post
   // Entscheidung des Maintainers zu #2100: Ein Storno ohne Ersatz sperrt nur, solange Haben den Monat noch rechnen kann
   it("nennt ein Storno ohne Ersatz nach Änderung zu einem nicht unterstützten Fall nur als Hinweis", async () => {
     const id = await fest(12);
-    await sql`update employees set steuerklasse = 6, eintritt = '2027-01-01', austritt = null`;
+    await sql`update employees set steuerklasse = 4, faktor = 950, eintritt = '2027-01-01', austritt = null`;
     expect((await lohn.stornieren(actor, { id }, "2027-01-05")).entwurf).toBeNull();
     const stand = await abschluss.jahresabschluss(2026, "2027-01-10");
     expect(stand.issues).toEqual([{ tone: "hinweis", text: expect.stringMatching(/Max Beispiel: Lohn 2026, Monat 12: storniert ohne Ersatz/) }]);
@@ -197,7 +197,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit Lohn und Eröffnung (Post
 
   it.each([
     ["Teilmonat", "update employees set austritt = '2026-12-18'"],
-    ["Steuerklasse VI", "update employees set steuerklasse = 6"],
+    ["Faktorverfahren", "update employees set steuerklasse = 4, faktor = 950"],
     ["Statusfeststellung", "update employees set statusfeststellung = 'versicherungspflichtig'"],
     ["Bundesland", "update company set bundesland = null"],
   ])("%s: verlangt nach dem Beginn nur tatsächlich abrechenbare Monate", async (_fall, update) => {
@@ -222,7 +222,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit Lohn und Eröffnung (Post
   it("lässt vorhandene Abschlüsse bei später geänderten Mitarbeiterdaten unverändert", async () => {
     await fest(12);
     const vorher = await abschluss.closeYear(actor, 2026, "2027-01-10");
-    await sql`update employees set eintritt = '2026-01-01', austritt = null, steuerklasse = 6`;
+    await sql`update employees set eintritt = '2026-01-01', austritt = null, steuerklasse = 4, faktor = 950`;
     const nachher = await abschluss.jahresabschluss(2026, "2027-01-10");
     expect(nachher.status).toEqual(vorher);
     expect(nachher.issues).toEqual([]);

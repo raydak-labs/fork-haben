@@ -124,6 +124,12 @@ describe("Stufe A: Gesellschafter-Geschäftsführer ohne SV-Pflicht", () => {
     expect(pap.ok && [pap.LSTLZZ, pap.SOLZLZZ]).toEqual([r.lohnsteuer, r.soli]);
   });
 
+  it("rechnet in Steuerklasse VI (weiteres Dienstverhältnis) ohne Freibeträge", () => {
+    // BMF 2025: LZZ 2, RE4 6.000 €, StKl VI, KRV 1, ALV 1, KVZ 2,5 %, PVZ 1, R 1 → LSt 1.928,16 €, Soli 31,61 € (bmf-2025.json)
+    const r = rechne(eingabe({ ...GGF, steuerklasse: 6, kv: { art: "gesetzlich", zusatzbeitrag: 250 } }, { jahr: 2025, monat: 1 }));
+    expect([r.lohnsteuer, r.soli, r.kirchensteuer]).toEqual([1928_16, 31_61, 173_53]); // 9 % von 1.928,16 € = 173,5344 €
+  });
+
   it("rechnet mit dem Entgelt des Monats statt des Monatsgehalts", () => {
     expect(rechne(eingabe(GGF, { entgelt: 9000_00 })).brutto).toBe(9000_00);
   });
@@ -313,7 +319,6 @@ describe("Fehlerwerte statt Rechnung", () => {
     ["Austritt im Monat", { ...GGF, austritt: "2026-10-15" }, "nicht-unterstuetzt"],
     ["Eintritt nach dem Monat", { ...GGF, eintritt: "2026-11-01" }, "ungueltig"],
     ["Austritt vor dem Monat", { ...GGF, austritt: "2026-09-30" }, "ungueltig"],
-    ["Steuerklasse VI", { ...GGF, steuerklasse: 6 as const }, "nicht-unterstuetzt"],
     ["Faktorverfahren", { ...GGF, steuerklasse: 4 as const, faktor: 950 }, "nicht-unterstuetzt"],
     [
       "Zuschuss zur PKV des Geschäftsführers",
