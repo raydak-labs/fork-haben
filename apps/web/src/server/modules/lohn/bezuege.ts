@@ -37,6 +37,7 @@ export const einmalzahlungSchema = z.object({
 /** Was der Nutzer zu einer Leistung einträgt; den Rest von `LeistungEingabe` ergänzt Haben */
 export const leistungSchema = z.discriminatedUnion("art", [
   z.object({ art: z.literal("internet"), betrag: cent }),
+  z.object({ art: z.literal("gutschein"), betrag: cent }),
   z.object({ art: z.literal("erholung"), betrag: cent }),
   z.object({
     art: z.literal("essen"),

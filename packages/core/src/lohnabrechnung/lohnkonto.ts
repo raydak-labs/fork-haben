@@ -12,7 +12,8 @@ import { type Cents, toCsv } from "../money.ts";
  *   des Arbeitnehmers, das ihn mindert, rechnet Haben nicht. Das steht in PDF und CSV als Angabe dabei
  *   (`lohnkontoSachbezug`). Einen Abgabeort nennt das Lohnkonto nicht.
  *   Einmalzahlungen stehen zusätzlich für sich, weil sie anders besteuert sind (§ 39b Abs. 3 EStG).
- * - Abs. 2 Nr. 4: steuerfreie Bezüge: der Teil des Essenszuschusses, der den Sachbezugswert übersteigt.
+ * - Abs. 2 Nr. 4: steuerfreie Bezüge: Gutscheine und der Teil des Essenszuschusses, der
+ *   den Sachbezugswert übersteigt.
  * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG im Minijob, § 40 Abs. 2 EStG für Leistungen neben dem
  *   Gehalt) und die Pauschsteuer, für Leistungen mit Soli.
  * Freibeträge aus den ELStAM (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der

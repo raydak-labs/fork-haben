@@ -49,14 +49,16 @@ Für einen Gesellschafter-Geschäftsführer ohne Kirchensteuerpflicht trägst du
 | Essenszuschuss für arbeitstägliche Mahlzeiten (Satz 1 Nr. 1) | 15 Mahlzeiten im Monat, je Mahlzeit 3,10 € über dem Sachbezugswert (2025: 7,50 €, 2026: 7,67 €, 2027: 7,80 €) | je Arbeitstag eine gekaufte Mahlzeit, die mindestens so viel kostet wie der Zuschuss; nicht an Tagen mit Urlaub, Krankheit oder Auswärtstätigkeit |
 | Erholungsbeihilfe (Satz 1 Nr. 3) | 156 € im Kalenderjahr | die Zahlung muss für die Erholung verwendet werden; halte das schriftlich fest |
 
-- Die Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
+Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Kalendermonat, nur zusätzlich zum ohnehin geschuldeten Arbeitslohn (§ 8 Abs. 2 Satz 11 EStG). Die Grenze gilt für alle Sachbezüge des Monats zusammen, auch für solche, die Haben nicht kennt. Haben hält ihn auf der Abrechnung und im Lohnkonto fest. Ausgezahlt und gebucht wird er nicht; das macht die Rechnung des Anbieters als Eingangsbeleg.
+
+- Eine pauschal versteuerte Leistung kommt nach dem Netto zur Auszahlung hinzu. Brutto, deine Lohnsteuer und das Netto ändern sich nicht.
 - Der Internetzuschuss muss zusätzlich zum ohnehin geschuldeten Arbeitslohn kommen, eine Umwandlung von Gehalt geht nicht.
-- Den Internetzuschuss übernimmt der nächste Entwurf, die anderen Leistungen nicht.
+- Internetzuschuss und Gutschein übernimmt der nächste Entwurf, die anderen Leistungen nicht.
 - Vom **Essenszuschuss** ist nur der Sachbezugswert abzüglich deines Eigenanteils zu versteuern, der Rest ist steuerfrei. Beispiel 2026: 15 Mahlzeiten mit 7,67 € Zuschuss und 3,00 € Eigenanteil sind 115,05 €. Davon versteuert die Firma 15 × 1,57 € = 23,55 € mit 5,88 € Lohnsteuer und 0,32 € Soli.
 - Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
 - Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41. Eine Anmeldung damit gibst du in Mein ELSTER ab.
 
-Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss über 50 € und die pauschale Kirchensteuer sind nicht unterstützt.
+Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss oder Gutschein über 50 € und die pauschale Kirchensteuer sind nicht unterstützt.
 
 ## Prüfen und festschreiben
 

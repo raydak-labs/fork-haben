@@ -95,9 +95,10 @@ export interface Einmalzahlung {
   geschaetzt: boolean;
 }
 
-/** Leistungen neben dem Gehalt, die der Arbeitgeber pauschal versteuert (leistungen.ts) */
+/** Leistungen neben dem Gehalt, pauschal vom Arbeitgeber versteuert oder steuerfrei (leistungen.ts) */
 export type LeistungEingabe =
   | { art: "internet"; betrag: Cents }
+  | { art: "gutschein"; betrag: Cents }
   /** `bisher`: im Kalenderjahr schon abgerechnet, für den Höchstbetrag */
   | { art: "erholung"; betrag: Cents; bisher: Cents }
   | ({ art: "essen" } & Essenszuschuss);
