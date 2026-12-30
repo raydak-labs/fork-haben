@@ -1,5 +1,5 @@
-import { monatsname } from "@haben/core";
-import { and, eq, inArray } from "drizzle-orm";
+import { istNachAustritt, monatsgrenzen, monatsname } from "@haben/core";
+import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { gebuchteAbrechnungen } from "./buchung.ts";
@@ -11,7 +11,7 @@ import { berechne, beschaeftigteImMonat, payslipsImMonat, stand, veraltet } from
  * keine aktive besteht, was die Rechnung jetzt ergäbe oder warum sie nicht geht
  */
 export async function monatsuebersicht(year: number, month: number) {
-  const [company, employees, payslips, [run]] = await Promise.all([
+  const [company, employees, payslips, [run], ausgeschieden] = await Promise.all([
     loadCompany(),
     beschaeftigteImMonat(year, month, db),
     payslipsImMonat(year, month, db),
@@ -19,6 +19,11 @@ export async function monatsuebersicht(year: number, month: number) {
       .select()
       .from(schema.payrollRuns)
       .where(and(eq(schema.payrollRuns.year, year), eq(schema.payrollRuns.month, month))),
+    db
+      .select()
+      .from(schema.employees)
+      .where(and(eq(schema.employees.art, "ggf"), lt(schema.employees.austritt, monatsgrenzen(year, month).erster)))
+      .orderBy(asc(schema.employees.personalnummer)),
   ]);
   // Auch wer nicht mehr beschäftigt ist, aber im Monat eine Abrechnung hat
   const ids = new Set([...employees.map((e) => e.id), ...payslips.map((p) => p.employeeId)]);
@@ -35,7 +40,12 @@ export async function monatsuebersicht(year: number, month: number) {
     .map((e) => {
       const eigene = payslips.filter((p) => p.employeeId === e.id);
       const { aktiv } = stand(eigene);
-      const vorschau = aktiv || e.art === "beschaeftigt" ? null : company.bundesland ? berechne(e, year, month, company.bundesland) : null;
+      const vorschau =
+        aktiv || e.art === "beschaeftigt" || istNachAustritt(e.austritt, year, month)
+          ? null
+          : company.bundesland
+            ? berechne(e, year, month, company.bundesland)
+            : null;
       return {
         employee: { id: e.id, personalnummer: e.personalnummer, name: `${e.vorname} ${e.nachname}`, art: e.art },
         hatAktiveAbrechnung: Boolean(aktiv),
@@ -53,5 +63,9 @@ export async function monatsuebersicht(year: number, month: number) {
             : { ok: false as const, grund: vorschau.grund, meldung: vorschau.meldung }),
       };
     });
-  return { year, month, name: monatsname(year, month), zahltag: run?.zahltag ?? null, bundesland: company.bundesland, zeilen };
+  // Können nur noch eine Einmalzahlung bekommen
+  const ohneAbrechnung = ausgeschieden
+    .filter((e) => !zeilen.some((z) => z.employee.id === e.id && z.hatAktiveAbrechnung))
+    .map((e) => ({ id: e.id, name: `${e.vorname} ${e.nachname}` }));
+  return { year, month, name: monatsname(year, month), zahltag: run?.zahltag ?? null, bundesland: company.bundesland, zeilen, ausgeschieden: ohneAbrechnung };
 }

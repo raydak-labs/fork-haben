@@ -122,7 +122,7 @@ export interface LohnabrechnungEingabe {
   geburtsdatum: string;
   /** Bundesland der Betriebsstätte: Kirchensteuersatz und Pflegeversicherung in Sachsen */
   bundesland: Bundesland;
-  /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */
+  /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt, nach dem Austritt keiner. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */
   entgelt?: Cents;
   /** Tag der Lohnzahlung, JJJJ-MM-TT; nur für Bezüge nötig, die in das Jahr der Zahlung gehören */
   zahltag?: string;

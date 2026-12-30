@@ -1,5 +1,6 @@
 import { naechsterWerktag } from "./holidays.ts";
 import { letzterZahltagVorjahr } from "./lohnsteuer-anmeldung.ts";
+import { istNachAustritt } from "./lohnabrechnung/index.ts";
 import type { Konfession, LohnStammdaten } from "./lohnabrechnung/typen.ts";
 import { privateVorsorge2025 } from "./lohnsteuer/index.ts";
 import type { Cents } from "./money.ts";
@@ -177,6 +178,14 @@ export function lohnsteuerbescheinigung(e: LstbEingabe): LstbErgebnis {
   }
   if (new Set(abrechnungen.map((a) => a.monat)).size !== abrechnungen.length) {
     return { status: "nicht-unterstuetzt", meldung: "Für einen Monat gibt es mehr als eine gültige Abrechnung." };
+  }
+
+  const { austritt } = e;
+  if (abrechnungen.some((a) => istNachAustritt(austritt, jahr, a.monat))) {
+    return {
+      status: "nicht-unterstuetzt",
+      meldung: "Eine Einmalzahlung nach dem Austritt bescheinigt Haben nicht (Zeitraum in Zeile 1). Übermittle die Bescheinigung in Mein ELSTER.",
+    };
   }
 
   // Zeile 1: Dauer des Dienstverhältnisses im Jahr; Haben rechnet nur ganze Monate

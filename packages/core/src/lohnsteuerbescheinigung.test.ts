@@ -185,6 +185,14 @@ describe("lohnsteuerbescheinigung", () => {
     expect([w.von, w.bis]).toEqual(["2026-04-01", "2026-12-31"]);
   });
 
+  it.each(["2025-09-30", "2026-03-31"])("Einmalzahlung nach dem Austritt am %s: keine Bescheinigung", (austritt) => {
+    const a = { ...abrechnung(GGF, 5), steuerBrutto: 20_000_00, sonstigeBezuege: 20_000_00 };
+    expect(lohnsteuerbescheinigung(eingabe({ ...GGF, austritt }, { abrechnungen: [a] }))).toMatchObject({
+      status: "nicht-unterstuetzt",
+      meldung: expect.stringContaining("nach dem Austritt"),
+    });
+  });
+
   it("Eintritt im Jahr mit Einmalzahlung: Großbuchstabe S offen, deshalb keine Bescheinigung", () => {
     const status = (steuerklasse: 1 | 6) => {
       const s = { ...GGF, eintritt: "2026-04-01", steuerklasse };

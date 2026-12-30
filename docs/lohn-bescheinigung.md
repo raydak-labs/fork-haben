@@ -49,6 +49,7 @@ Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht 
 - Eintritt oder Austritt im Lauf eines Monats,
 - bei früheren Abrechnungen sozialversicherungspflichtig Beschäftigter ein Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, weil dann andere Regeln für die Zeilen 24 bis 26 gelten,
 - Steuerklasse VI mit privater Krankenversicherung,
+- eine [Einmalzahlung nach dem Austritt](lohn-abrechnung.md#einmalzahlung-nach-dem-austritt),
 - eine Einmalzahlung bei Eintritt im selben Jahr, außer in Steuerklasse VI: Ob der Großbuchstabe S nötig ist, hängt von früherem Arbeitslohn ab, den Haben nicht kennt,
 - für 2025 eine Einmalzahlung bei privater Krankenversicherung, wegen der Mindestvorsorgepauschale in Zeile 28,
 - Lohn, der als sonstiger Bezug eines anderen Jahres gilt, wie [bei der Anmeldung](lohn-steueranmeldung.md#nicht-unterstützt).

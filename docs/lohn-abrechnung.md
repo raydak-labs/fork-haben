@@ -39,6 +39,15 @@ Der Entwurf nennt den Betrag und die vergangenen Monate, zu denen eine Abrechnun
 
 Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 Satz 3 EStG), also eine Tantieme für 2025 mit Zahlung 2026 in das Jahr 2026. Der Zahltag muss deshalb im Jahr der Abrechnung liegen.
 
+### Einmalzahlung nach dem Austritt
+
+Ist die Anstellung eines Gesellschafter-Geschäftsführers beendet, erfasst **Monat abrechnen** ihn nicht mehr. Für eine spätere Zahlung, etwa die Tantieme des letzten Jahres, wählst du den Monat der Zahlung und füllst die Karte **Einmalzahlung nach dem Austritt** aus. Es entsteht ein Entwurf nur mit dieser Zahlung.
+
+- Steuerklasse und Kirchensteuermerkmal gelten nach dem Stand am Ende des Zahlungsmonats (R 39b.6 Abs. 3 LStR). Ruf die ELStAM dafür neu ab und ändere vorher die Stammdaten, etwa auf Steuerklasse VI, wenn die Person inzwischen einen anderen Hauptarbeitgeber hat.
+- Den voraussichtlichen Jahresarbeitslohn trägst du nach den Angaben der Person ein, Haben schlägt ihn hier nicht vor. In Steuerklasse VI zählt Lohn anderer Arbeitgeber nicht mit; ohne weiteren Lohn aus dieser Beschäftigung ist es 0,00 €.
+- Der Zahltag muss im gewählten Monat liegen.
+- Die Lohnsteuerbescheinigung dafür übermittelst du in Mein ELSTER; Haben [bescheinigt](lohn-bescheinigung.md) diesen Fall nicht.
+
 ### Leistungen neben dem Gehalt
 
 Für einen Gesellschafter-Geschäftsführer ohne Kirchensteuerpflicht trägst du im Entwurf Leistungen ein, deren Lohnsteuer die Firma mit 25 % pauschal übernimmt (§ 40 Abs. 2 EStG). Dazu kommen 5,5 % Solidaritätszuschlag auf die pauschale Lohnsteuer.
