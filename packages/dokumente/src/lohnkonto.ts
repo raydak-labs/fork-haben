@@ -15,7 +15,23 @@ export interface LohnkontoDocument {
   heute: string;
 }
 
-const betrag = (cents: number) => formatDecimal(cents);
+/** Betragsspalten einer Zeile oder der Summe */
+const betraege = (z: Lohnkonto["summe"]) =>
+  [
+    z.brutto,
+    z.sachbezug,
+    z.steuerBrutto,
+    z.sonstigeBezuege,
+    z.steuerfrei,
+    z.pauschalBrutto,
+    z.lohnsteuer,
+    z.soli,
+    z.kirchensteuer,
+    z.pauschsteuer,
+    z.svArbeitnehmer,
+    z.svArbeitgeber,
+    z.netto,
+  ].map((cents) => formatDecimal(cents));
 
 /** Druckfertige Texte für templates/lohnkonto.typ */
 export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: LohnkontoDocument) {
@@ -25,23 +41,8 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     `${String(z.monat).padStart(2, "0")}/${k.jahr}`,
     z.storno ? "Storno" : "Abrechnung",
     z.merkmale,
-    ...[
-      z.brutto,
-      z.sachbezug,
-      z.steuerBrutto,
-      z.sonstigeBezuege,
-      z.steuerfrei,
-      z.pauschalBrutto,
-      z.lohnsteuer,
-      z.soli,
-      z.kirchensteuer,
-      z.pauschsteuer,
-      z.svArbeitnehmer,
-      z.svArbeitgeber,
-      z.netto,
-    ].map(betrag),
+    ...betraege(z),
   ];
-  const s = k.summe;
   return {
     docTitle: `Lohnkonto ${k.jahr} ${m.vorname} ${m.nachname}`,
     author: a.name,
@@ -80,27 +81,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       "Netto",
     ],
     zeilen: k.zeilen.map(zeile),
-    summe: [
-      "Summe",
-      "",
-      "",
-      "",
-      ...[
-        s.brutto,
-        s.sachbezug,
-        s.steuerBrutto,
-        s.sonstigeBezuege,
-        s.steuerfrei,
-        s.pauschalBrutto,
-        s.lohnsteuer,
-        s.soli,
-        s.kirchensteuer,
-        s.pauschsteuer,
-        s.svArbeitnehmer,
-        s.svArbeitgeber,
-        s.netto,
-      ].map(betrag),
-    ],
+    summe: ["Summe", "", "", "", ...betraege(k.summe)],
     leer: k.zeilen.length === 0 ? `Im Jahr ${k.jahr} ist keine Abrechnung festgeschrieben.` : null,
     hinweise: [
       "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Einmalzahlungen und Sachbezüge stehen in „Brutto“ und „Steuerpflichtig“ und noch einmal für sich. Freibeträge aus den ELStAM und Versorgungsbezüge rechnet Haben nicht.",
