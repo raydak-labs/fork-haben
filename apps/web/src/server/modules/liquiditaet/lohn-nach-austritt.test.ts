@@ -126,6 +126,14 @@ describe.skipIf(!testDatabaseUrl)("Zahltage der anderen nach einer Einmalzahlung
     expect(await svZahltage()).toEqual(["2026-06-26"]);
   });
 
+  it("Fristen der SV-Meldungen beginnen mit dem ersten Lohnlauf, nicht mit der Zahlung nach dem Austritt", async () => {
+    const { listenDaten, startMonat } = await import("../sv-meldungen/liste.ts");
+    await zahlung();
+    expect(startMonat(await listenDaten(), "2026-09-10")).toBe("2026-09");
+    await lohn.abrechnen(ACTOR, { year: 2026, month: 8, zahltag: "2026-08-28" });
+    expect(startMonat(await listenDaten(), "2026-09-10")).toBe("2026-08");
+  });
+
   it("die letzte Abrechnung im Monat des Austritts behält ihren Zahltag", async () => {
     await lohn.saveEmployee(ACTOR, erika, { ...ERIKA, austritt: "2026-06-30" });
     expect(await lohn.abrechnen(ACTOR, { year: 2026, month: 6, zahltag: "2026-06-26" })).toMatchObject({ angelegt: 1 });
