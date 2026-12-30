@@ -87,6 +87,7 @@ describe("Leistungen neben dem Gehalt", () => {
       ["Höchstbetrag 2026: versteuert ist der Sachbezugswert 4,57 €", essen(), 68_55],
       ["Eigenanteil 3,00 €: versteuert sind 1,57 €", essen({ eigenanteil: 3_00 }), 23_55],
       ["Eigenanteil ab dem Sachbezugswert: ganz steuerfrei", essen({ eigenanteil: 4_57 }), 0],
+      ["Eigenanteil über dem Sachbezugswert: ganz steuerfrei, keine negative Steuer", essen({ eigenanteil: 5_00 }), 0],
       ["Zuschuss unter dem Sachbezugswert: höchstens der Zuschuss", essen({ zuschuss: 2_00 }), 30_00],
     ])("%s", (_, l, pauschal) => {
       const { bestandteile, auszahlung, netto } = rechne(eingabe([l]));
@@ -94,6 +95,14 @@ describe("Leistungen neben dem Gehalt", () => {
       expect(auszahlung).toBe(netto + betrag);
       expect(bestandteile[1]!.leistung).toMatchObject({ pauschal, lohnsteuer: Math.floor(pauschal / 4) });
       expect(steuerfreieLeistungen(bestandteile)).toBe(betrag - pauschal);
+    });
+
+    it.each([
+      [2025, 66_00],
+      [2027, 70_50],
+    ])("Sachbezugswert %i für 15 Mahlzeiten: %i Cent", (jahr, pauschal) => {
+      const { bestandteile } = rechne(eingabe([essen({ zuschuss: 7_00 })], { jahr, zahltag: `${jahr}-08-28` }));
+      expect(bestandteile[1]!.leistung).toMatchObject({ pauschal });
     });
 
     it("rechnet das Beispiel mit 20 Mahlzeiten zu 1,70 € auf 15 Mahlzeiten: 25,50 € mal 25 % = 6,37 €", () => {
