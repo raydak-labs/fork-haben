@@ -4992,6 +4992,13 @@
       "when": 1798792468470,
       "tag": "0712_lexware_serienvorlagen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1798807728835,
+      "tag": "0713_lohnlauf_ohne_zahltag",
+      "breakpoints": true
     }
   ]
 }

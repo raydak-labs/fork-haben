@@ -10,7 +10,7 @@ import {
   monatsname,
   inCents,
 } from "@haben/core";
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -182,7 +182,16 @@ function wieGerechnet(p: Payslip, r: Extract<ReturnType<typeof berechne>, { ok: 
   return Object.entries(werte(r)).every(([k, v]) => isDeepStrictEqual(gespeichert[k as keyof Payslip], v));
 }
 
-/** Lohnlauf des Monats; legt ihn an oder setzt einen geänderten Zahltag. Ohne Zahltag bleibt seiner, ein neuer hat den Monatsletzten. */
+/** Lohnläufe mit eingetragenem Zahltag */
+export async function lohnlaeufe(q: Db | Tx) {
+  const { year: jahr, month: monat, zahltag } = schema.payrollRuns;
+  return q
+    .select({ jahr, monat, zahltag: sql<string>`${zahltag}` })
+    .from(schema.payrollRuns)
+    .where(isNotNull(zahltag));
+}
+
+/** Lohnlauf des Monats; legt ihn an oder setzt einen geänderten Zahltag. Ohne Zahltag bleibt seiner. */
 async function lohnlauf(tx: Tx, year: number, month: number, zahltag: string | null): Promise<string> {
   const [run] = await tx
     .select()
@@ -193,11 +202,7 @@ async function lohnlauf(tx: Tx, year: number, month: number, zahltag: string | n
     if (zahltag !== null && run.zahltag !== zahltag) await tx.update(schema.payrollRuns).set({ zahltag }).where(eq(schema.payrollRuns.id, run.id));
     return run.id;
   }
-  const [neu] = await tx
-    .insert(schema.payrollRuns)
-    .values({ year, month, zahltag: zahltag ?? monatsgrenzen(year, month).letzter })
-    .onConflictDoNothing()
-    .returning({ id: schema.payrollRuns.id });
+  const [neu] = await tx.insert(schema.payrollRuns).values({ year, month, zahltag }).onConflictDoNothing().returning({ id: schema.payrollRuns.id });
   // Ohne Zeile hat ihn gerade ein gleichzeitiger Vorgang angelegt
   return neu ? neu.id : lohnlauf(tx, year, month, zahltag);
 }

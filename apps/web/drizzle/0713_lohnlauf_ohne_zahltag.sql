@@ -1,0 +1,1 @@
+ALTER TABLE "payroll_runs" ALTER COLUMN "zahltag" DROP NOT NULL;

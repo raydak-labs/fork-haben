@@ -27,7 +27,7 @@ Es zählt die Auszahlung an die Beschäftigten (SKR03 1740, SKR04 3720).
 
 - **Geschäftsführer und Minijobs:** Es zählt der Betrag der Abrechnung. Fehlt sie, rechnet Haben aus den Stammdaten. Geht das nicht, etwa weil die Werte des neuen Jahres noch fehlen, schreibt Haben die letzte passende Abrechnung mit dem Monatsgehalt fort.
 - **Sozialversicherungspflichtig Beschäftigte:** Es zählen nur frühere Festschreibungen. Haben schreibt diese Beträge nicht fort.
-- **Zahltag:** der des Lohnlaufs im Monat, sonst der nach dem Muster der letzten drei Läufe, an einem Wochenende oder Feiertag der Werktag davor. Ohne einen Lauf kennt Haben keinen Zahltag und zeigt nichts.
+- **Zahltag:** der des Lohnlaufs im Monat, sonst der nach dem Muster der letzten drei Läufe, an einem Wochenende oder Feiertag der Werktag davor. Ohne einen Lauf kennt Haben keinen Zahltag und zeigt nichts. Eine [Einmalzahlung nach dem Austritt](lohn-abrechnung.md#einmalzahlung-nach-dem-austritt) hat ihren eigenen Zahltag und verschiebt die der anderen nicht.
 - **Schon Bezahltes** sieht Haben am Saldo der Lohnverbindlichkeit. Ist ein Zahltag vorbei, steht der offene Teil überfällig (nur nach dem ersten Bankumsatz).
 
     Älteres Offenes, etwa aus der Eröffnung, steht als „Löhne aus früheren Zeiträumen“ heute.

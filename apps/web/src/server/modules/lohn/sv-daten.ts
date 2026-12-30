@@ -2,6 +2,7 @@ import type { SvAbrechnung, SvPerson } from "@haben/core";
 import { and, asc, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { payslipMitarbeiter } from "./employees.ts";
+import { lohnlaeufe } from "./payroll.ts";
 
 /*
  * Was die Ausfüllliste für das SV-Meldeportal (Modul sv-meldungen) aus dem Lohn braucht, nur lesend: Mitarbeiter mit
@@ -39,7 +40,7 @@ export async function svLohnDaten(q: Db | Tx = db): Promise<SvLohnDaten> {
       .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, schema.payslips.id))
       .where(and(isNotNull(schema.payslips.lockedAt), isNull(schema.payslipCancellations.id)))
       .orderBy(asc(schema.payslips.year), asc(schema.payslips.month)),
-    q.select({ zahltag: schema.payrollRuns.zahltag, year: schema.payrollRuns.year, month: schema.payrollRuns.month }).from(schema.payrollRuns),
+    lohnlaeufe(q),
   ]);
   return {
     mitarbeiter: employees.map((e) => ({ id: e.id, person: payslipMitarbeiter(e) })),
@@ -52,6 +53,6 @@ export async function svLohnDaten(q: Db | Tx = db): Promise<SvLohnDaten> {
       sv: p.sv,
     })),
     zahltage: runs.map((r) => r.zahltag),
-    ersterLohnlauf: runs.map((r) => `${r.year}-${String(r.month).padStart(2, "0")}`).sort()[0] ?? null,
+    ersterLohnlauf: runs.map((r) => `${r.jahr}-${String(r.monat).padStart(2, "0")}`).sort()[0] ?? null,
   };
 }
