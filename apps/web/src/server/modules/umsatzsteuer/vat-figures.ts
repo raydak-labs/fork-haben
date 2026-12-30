@@ -219,7 +219,7 @@ export interface PreflightIssue {
   konto?: string;
   /** Nur bei `/konten`: das Sachkonto, um das es geht */
   sachkonto?: string;
-  /** Nur bei `/buchungen`: der Monat, den die Seite zeigen soll */
+  /** Nur bei `/buchungen` und `/lohn`: der Monat, den die Seite zeigen soll */
   buchungsmonat?: VatPeriod;
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";
