@@ -45,6 +45,7 @@ const STATUS: Record<Mitarbeiter["status"], string> = {
   bereit: "bereit zur Übermittlung",
   uebermittelt: "übermittelt",
   abweichend: "übermittelt, die Abrechnungen ergeben inzwischen andere Werte: Korrektur nötig",
+  "zu-pruefen": "übermittelt, seitdem kam etwas dazu, das Haben nicht bescheinigt",
   storniert: "storniert",
   keine: "keine Bescheinigung",
   offen: "noch nicht fertig",
@@ -146,8 +147,8 @@ function MitarbeiterKarte({ data, m }: { data: Data; m: Mitarbeiter }) {
       <UebermittlungKlaeren unklar={m.unklar} beim="bei der Finanzverwaltung" />
       {!data.ohneSchnittstelle && m.naechste && <EricSenden data={data} m={m} />}
       {!data.ohneSchnittstelle && !offen && m.aktuell?.kind !== "portal" && <EricStorno data={data} m={m} />}
-      {!m.unklar && (m.naechste || (offen && m.ergebnis.status === "nicht-unterstuetzt")) && (
-        <Vermerk data={data} m={m} art={m.naechste === "korrektur" ? "korrektur" : "neu"} />
+      {!m.unklar && (m.naechste || m.status === "zu-pruefen" || (offen && m.ergebnis.status === "nicht-unterstuetzt")) && (
+        <Vermerk data={data} m={m} art={offen ? "neu" : "korrektur"} />
       )}
       {!m.unklar && !offen && <Vermerk data={data} m={m} art="storno" />}
       {m.verlauf.length > 0 && (

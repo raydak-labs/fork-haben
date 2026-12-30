@@ -477,6 +477,26 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     ]);
   }, 120_000);
 
+  it("Einmalzahlung nach dem Austritt, wenn die Bescheinigung schon übermittelt ist: Die Frist ist wieder offen, bis die zweite vermerkt ist", async () => {
+    await firma("SKR04", "ist");
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, austritt: "2026-03-31" });
+    for (const month of [1, 2, 3]) await abrechnen(2026, month);
+    const vermerk = { employeeId: id, year: 2026, datum: heute };
+    await lohn.vermerkeLstb(actor, { ...vermerk, art: "neu", transferTicket: "et-1" }, heute);
+    expect((await stand("Erika Muster")).status).toBe("uebermittelt");
+
+    const einmalzahlung = { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 1000_00, jahresarbeitslohn: 72_000_00 } as const;
+    await lohn.einmalzahlungNachAustritt(actor, { employeeId: id, year: 2026, month: 4, zahltag: "2026-04-14", einmalzahlung });
+    const [p] = await sql<{ id: string }[]>`select id from payslips where month = 4`;
+    await lohn.festschreiben(actor, { id: p!.id }, heute);
+    expect(await stand("Erika Muster")).toMatchObject({ status: "zu-pruefen", naechste: null });
+    const frist = async () => (await fristen.listFristen(heute)).find((f) => f.id === "lstb-2026")?.status;
+    expect(await frist()).toBe("offen");
+
+    await lohn.vermerkeLstb(actor, { ...vermerk, art: "korrektur", transferTicket: "et-2" }, heute);
+    expect((await stand("Erika Muster")).status).toBe("uebermittelt");
+  });
+
   it("offener Entwurf: weder Korrektur noch neue Bescheinigung, das Storno schon", async () => {
     await firma("SKR04", "soll");
     const id = await lohn.saveEmployee(actor, null, GGF);
