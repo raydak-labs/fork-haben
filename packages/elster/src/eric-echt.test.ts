@@ -298,7 +298,10 @@ const lsta =
 const faelle: [string, () => string][] = [
   ...[2026, 2027].flatMap((year): [string, () => string][] => [
     [`Lohnsteuer-Anmeldung ${year}`, lsta(year, 1, { kirche: { kz61: teile(103_14), kz62: teile(0), kz63: teile(0) } })],
-    [`Lohnsteuer-Anmeldung ${year} mit pauschaler Lohnsteuer`, lsta(year, 1, { kz41: teile(29_63), kz49: teile(1_62) })],
+    [
+      `Lohnsteuer-Anmeldung ${year} mit pauschaler Lohnsteuer`,
+      lsta(year, 1, { kz41: teile(29_63), kz49: teile(1_62), kirche: { kz61: teile(103_14 + 2_36), kz62: teile(0), kz63: teile(0) } }),
+    ],
     [`Lohnsteuer-Anmeldung ${year} mit Lohnsteuer des Vorjahres, berichtigt`, lsta(year, 1, { kz41: teile(12_50, 12_50), kz42: teile(1289_33, 500_00) }, true)],
   ]),
   ...jahre.map((year): [string, () => string] => [

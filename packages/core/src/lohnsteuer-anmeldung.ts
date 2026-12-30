@@ -203,8 +203,8 @@ export interface LstaAbrechnung {
   soli: Cents;
   kirchensteuer: Cents;
   konfession: Konfession | null;
-  /** Vom Arbeitgeber getragen, in `lohnsteuer` und `soli` nicht enthalten */
-  pauschal?: { lohnsteuer: Cents; soli: Cents };
+  /** Vom Arbeitgeber getragen, in `lohnsteuer`, `soli` und `kirchensteuer` nicht enthalten */
+  pauschal?: { lohnsteuer: Cents; soli: Cents; kirchensteuer: Cents };
 }
 
 /** Ein Betrag getrennt nach dem Kalenderjahr des Bezugs, wie die Felder _Vorjahr, _lfdJahr, _Folgejahr */
@@ -285,7 +285,8 @@ export function lstaKennzahlen(input: { zeitraum: LstaZeitraum; bundesland: Bund
     kz42[teil] += a.lohnsteuer;
     kz41[teil] += a.pauschal?.lohnsteuer ?? 0;
     kz49[teil] += a.soli + (a.pauschal?.soli ?? 0);
-    if (a.kirchensteuer !== 0) {
+    const kirchensteuer = a.kirchensteuer + (a.pauschal?.kirchensteuer ?? 0);
+    if (kirchensteuer !== 0) {
       if (!a.konfession) {
         probleme.add("Kirchensteuer ohne Kirchensteuermerkmal in einer Abrechnung.");
         continue;
@@ -294,7 +295,7 @@ export function lstaKennzahlen(input: { zeitraum: LstaZeitraum; bundesland: Bund
       if (kz === "kz63" && OHNE_KZ63.includes(bundesland)) {
         probleme.add(`Nicht unterstützt: Alt-katholische Kirchensteuer (Kz 63) sieht die Lohnsteuer-Anmeldung in ${bundesland} nicht vor.`);
       }
-      kirche[kz][teil] += a.kirchensteuer;
+      kirche[kz][teil] += kirchensteuer;
     }
   }
   if (probleme.size > 0) return { ok: false, probleme: [...probleme] };

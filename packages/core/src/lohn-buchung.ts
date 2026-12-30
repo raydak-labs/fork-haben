@@ -1,4 +1,4 @@
-import { ausgezahlteLeistungen, type Beschaeftigungsart, type Bestandteil, pauschaleSteuer } from "./lohnabrechnung/index.ts";
+import { ausgezahlteLeistungen, type Beschaeftigungsart, type Bestandteil, pauschaleSteuerGesamt } from "./lohnabrechnung/index.ts";
 import { type Cents, roundHalfAwayFromZero } from "./money.ts";
 import { ACCOUNTS } from "./kontenplan.ts";
 import type { Kontenrahmen, PostingLine } from "./posting.ts";
@@ -223,19 +223,19 @@ export function lohnBuchung(
   const s = LOHN_SACHBEZUG_KONTEN[kontenrahmen];
   const minijob = a.art === "minijob";
   const aufwand = a.art === "ggf" ? k.ggf : minijob ? k.minijob : k.gehaelter;
-  const pauschal = pauschaleSteuer(a.bestandteile);
+  const pauschal = pauschaleSteuerGesamt(a.bestandteile);
   const zusatz = LOHN_BESTANDTEIL_KONTEN[kontenrahmen];
   const lines = [
     soll(aufwand, a.brutto - tantiemen(a) - sb.sachbezugKfz - sb.fahrtkostenzuschuss),
     soll(zusatz.tantieme, tantiemen(a)),
     soll(zusatz.leistung, ausgezahlteLeistungen(a.bestandteile)),
-    soll(zusatz.pauschaleSteuer, pauschal.lohnsteuer + pauschal.soli),
+    soll(zusatz.pauschaleSteuer, pauschal),
     soll(a.art === "ggf" ? s.sachzuwendungenGgf : s.sachzuwendungen, sb.sachbezugKfz),
     soll(s.fahrtkosten, sb.fahrtkostenzuschuss),
     soll(minijob ? k.minijobSozial : k.sozial, a.svArbeitgeber - a.pauschsteuer),
     soll(k.minijobPauschsteuer, a.pauschsteuer),
     haben(k.verbLohn, a.auszahlung),
-    haben(k.verbLohnsteuer, a.lohnsteuer + a.soli + a.kirchensteuer + pauschal.lohnsteuer + pauschal.soli),
+    haben(k.verbLohnsteuer, a.lohnsteuer + a.soli + a.kirchensteuer + pauschal),
     haben(k.verbSv, a.svArbeitnehmer + a.svArbeitgeber),
     ...(sb.sachbezugKfz > 0 ? sachbezugErloes(sb, kontenrahmen) : []),
   ];

@@ -59,7 +59,19 @@ describe("Leistungen neben dem Gehalt", () => {
       // 25 % von 156 € = 39,00 €; 5,5 % davon = 2,145 €
       ["Erholungsbeihilfe", false, { art: "erholung", pauschal: 156_00, lohnsteuer: 39_00, soli: 2_14 }],
     ]);
-    expect(pauschaleSteuer(bestandteile)).toEqual({ lohnsteuer: 51_50, soli: 2_82 });
+    expect(pauschaleSteuer(bestandteile)).toEqual({ lohnsteuer: 51_50, soli: 2_82, kirchensteuer: 0 });
+  });
+
+  it.each([
+    // 12,50 € und 39,00 € Lohnsteuer: 9 % sind 1,125 € und 3,51 €, 8 % sind 1,00 € und 3,12 €
+    ["HB", 4_63],
+    ["BW", 4_12],
+  ] as const)("Kirchensteuerpflicht in %s: Kirchensteuer auf die pauschale Lohnsteuer trägt der Arbeitgeber", (bundesland, kirchensteuer) => {
+    const ev = { bundesland, stammdaten: { ...GGF, konfession: "ev" as const } };
+    const mit = rechne(eingabe([INTERNET, ERHOLUNG], ev));
+    expect(pauschaleSteuer(mit.bestandteile)).toEqual({ lohnsteuer: 51_50, soli: 2_82, kirchensteuer });
+    expect(mit.kirchensteuer).toBe(rechne(eingabe([], ev)).kirchensteuer);
+    expect(mit.auszahlung).toBe(mit.netto + 206_00);
   });
 
   describe("Essenszuschuss (R 8.1 Abs. 7 Nr. 4 LStR)", () => {
@@ -88,12 +100,6 @@ describe("Leistungen neben dem Gehalt", () => {
       // https://www.steuerschroeder.de/blog/sachbezugswerte-2027-fuer-mahlzeiten-und-dienstreisen/ (dort 34,00 € und 8,50 €)
       const { bestandteile } = rechne(eingabe([essen({ eigenanteil: 2_87 })]));
       expect(bestandteile[1]!.leistung).toMatchObject({ pauschal: 25_50, lohnsteuer: 6_37, soli: 35 });
-    });
-
-    it("mit Kirchensteuerpflicht nur, wenn nichts pauschal zu versteuern ist", () => {
-      const ev = { stammdaten: { ...GGF, konfession: "ev" as const } };
-      expect(lohnabrechnung(eingabe([essen({ eigenanteil: 4_57 })], ev)).ok).toBe(true);
-      expect(lohnabrechnung(eingabe([essen()], ev))).toMatchObject({ ok: false, grund: "nicht-unterstuetzt" });
     });
 
     it.each([
@@ -131,7 +137,6 @@ describe("Leistungen neben dem Gehalt", () => {
     ["kein Betrag", eingabe([{ art: "internet", betrag: 0 }]), "ungueltig"],
     ["doppelt", eingabe([INTERNET, INTERNET]), "ungueltig"],
     ["Erholungsbeihilfe im Folgejahr gezahlt", eingabe([ERHOLUNG], { monat: 12, zahltag: "2027-01-05" }), "nicht-unterstuetzt"],
-    ["mit Kirchensteuerpflicht", eingabe([INTERNET], { stammdaten: { ...GGF, konfession: "ev" } }), "nicht-unterstuetzt"],
     ["im Minijob", eingabe([INTERNET], { stammdaten: { ...GGF, art: "minijob", monatsgehalt: 500_00, umlagen: { u1: 0, u2: 0 } } }), "nicht-unterstuetzt"],
   ] as const)("%s: Fehlerwert statt Rechnung", (_, e, grund) => {
     expect(lohnabrechnung(e)).toMatchObject({ ok: false, grund });

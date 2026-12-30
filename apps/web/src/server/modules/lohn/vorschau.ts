@@ -3,9 +3,8 @@ import {
   einzugsstelle,
   LOHN_KONTEN,
   monatsgrenzen,
-  pauschaleSteuer,
+  pauschaleSteuerGesamt,
   wiederkehrendeLeistungen,
-  type Bestandteil,
   type Cents,
   type LohnAnteil,
   type LohnLauf,
@@ -82,12 +81,6 @@ async function turnusJe(heute: string, bis: string): Promise<Record<number, Lsta
   return turnus;
 }
 
-/** Was der Arbeitgeber für Leistungen neben dem Gehalt zusätzlich an das Finanzamt zahlt */
-const pauschal = (bestandteile: readonly Bestandteil[]): Cents => {
-  const { lohnsteuer, soli } = pauschaleSteuer(bestandteile);
-  return lohnsteuer + soli;
-};
-
 /** Nicht stornierte Abrechnungen mit dem, was die Vorschau braucht; ohne Namen und PDF */
 async function abrechnungenOhneStorno() {
   const p = schema.payslips;
@@ -110,7 +103,7 @@ async function abrechnungenOhneStorno() {
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
     .where(and(isNull(schema.payslipCancellations.id), ohneAlteEntwuerfe()));
-  return rows.map((r) => ({ ...r, lohnsteuer: r.lohnsteuer + pauschal(r.bestandteile) }));
+  return rows.map((r) => ({ ...r, lohnsteuer: r.lohnsteuer + pauschaleSteuerGesamt(r.bestandteile) }));
 }
 
 type Abrechnung = Awaited<ReturnType<typeof abrechnungenOhneStorno>>[number];
@@ -133,7 +126,7 @@ function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnunge
   const uebernommen = wiederkehrendeLeistungen(vorher[0]?.bestandteile ?? []);
   const r = land ? mitUebernommenen(uebernommen, (leistungen) => berechne(e, jahr, monat, land, { leistungen })).ergebnis : null;
   if (r?.ok) {
-    const lohnsteuer = r.lohnsteuer + r.soli + r.kirchensteuer + pauschal(r.bestandteile);
+    const lohnsteuer = r.lohnsteuer + r.soli + r.kirchensteuer + pauschaleSteuerGesamt(r.bestandteile);
     return {
       jahr,
       monat,

@@ -147,6 +147,8 @@ export interface Leistung {
   pauschal: Cents;
   lohnsteuer: Cents;
   soli: Cents;
+  /** Fehlt ohne Kirchensteuerpflicht */
+  kirchensteuer?: Cents;
   /** Nur am Essenszuschuss: woraus er berechnet ist */
   essen?: Essenszuschuss;
 }

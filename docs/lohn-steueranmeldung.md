@@ -47,7 +47,7 @@ Getrennt wird nach dem Jahr, in dem der Abrechnungsmonat endet (§ 38a Abs. 1 Sa
 | 49 | Solidaritätszuschlag, auch auf die pauschale Lohnsteuer, aufgeteilt wie Kz 42 |
 | 61 | Evangelische Kirchensteuer (Merkmale ev, lt, rf) |
 | 62 | Römisch-katholische Kirchensteuer |
-| 63 | Alt-katholische Kirchensteuer |
+| 63 | Alt-katholische Kirchensteuer; in Kz 61 bis 63 auch die auf die pauschale Lohnsteuer |
 | 83 | Gesamtbetrag |
 | 86 | Zahl der Arbeitnehmer: jeder Mitarbeiter mit einer Abrechnung im Zeitraum einmal, auch Minijobber |
 
@@ -71,7 +71,7 @@ Haben meldet diese Fälle als Fehler, statt falsch anzumelden:
 
 - Lohn des Vorjahres mit Zahltag später als drei Wochen nach Jahresende und Lohn des Folgejahres, der im Voraus gezahlt ist: Beides ist ein sonstiger Bezug (R 39b.2 Abs. 2 Satz 2 Nr. 8 LStR), Lohn anderer Jahre ebenso.
 - Alt-katholische Kirchensteuer in Bremen, Mecklenburg-Vorpommern, Sachsen, Sachsen-Anhalt und Thüringen: Dort sieht die Anmeldung Kz 63 nicht vor.
-- Pauschale Lohnsteuer nach § 37b EStG (Kz 44), pauschale Kirchensteuer (Kz 47), der Förderbetrag zur betrieblichen Altersversorgung (Kz 45, 90) und die Kürzung für Handelsschiffe (Kz 33): Solche Bezüge rechnet Haben nicht ab.
+- Pauschale Lohnsteuer nach § 37b EStG (Kz 44), pauschale Kirchensteuer im vereinfachten Verfahren (Kz 47), der Förderbetrag zur betrieblichen Altersversorgung (Kz 45, 90) und die Kürzung für Handelsschiffe (Kz 33): Solche Bezüge rechnet Haben nicht ab.
 - Echt senden vor Ablauf des Zeitraums.
 
 Die Steuernummer ist die aus den Firmendaten; meldet das Finanzamt die Lohnsteuer unter einer eigenen Steuernummer der Betriebsstätte an, gibst du in Mein ELSTER ab.
