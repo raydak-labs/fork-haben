@@ -25,6 +25,7 @@ import {
   leistungSchema,
   type Lohnmonat,
   mitUebernommenen,
+  NICHT_UEBERNOMMEN,
   uebernommeneLeistungen,
   type Zusatz,
 } from "./bezuege.ts";
@@ -171,22 +172,28 @@ export function veraltet(p: Payslip, e: Employee): boolean {
  * einem Update anders, fiele das sonst nicht auf.
  */
 function wieGerechnet(p: Payslip, r: Extract<ReturnType<typeof berechne>, { ok: true }>): boolean {
-  return Object.entries(werte(r)).every(([k, v]) => isDeepStrictEqual(p[k as keyof Payslip], v));
+  const gespeichert = { ...p, hinweise: p.hinweise.filter((h) => !h.startsWith(NICHT_UEBERNOMMEN)) };
+  return Object.entries(werte(r)).every(([k, v]) => isDeepStrictEqual(gespeichert[k as keyof Payslip], v));
 }
 
-/** Lohnlauf des Monats; legt ihn an oder setzt einen geänderten Zahltag */
-async function lohnlauf(tx: Tx, year: number, month: number, zahltag: string): Promise<string> {
+/** Lohnlauf des Monats; legt ihn an oder setzt einen geänderten Zahltag. Ohne Zahltag bleibt seiner, ein neuer hat den Monatsletzten. */
+async function lohnlauf(tx: Tx, year: number, month: number, zahltag: string | null): Promise<string> {
   const [run] = await tx
     .select()
     .from(schema.payrollRuns)
     .where(and(eq(schema.payrollRuns.year, year), eq(schema.payrollRuns.month, month)))
     .for("update");
   if (run) {
-    if (run.zahltag !== zahltag) await tx.update(schema.payrollRuns).set({ zahltag }).where(eq(schema.payrollRuns.id, run.id));
+    if (zahltag !== null && run.zahltag !== zahltag) await tx.update(schema.payrollRuns).set({ zahltag }).where(eq(schema.payrollRuns.id, run.id));
     return run.id;
   }
-  const [neu] = await tx.insert(schema.payrollRuns).values({ year, month, zahltag }).returning({ id: schema.payrollRuns.id });
-  return neu!.id;
+  const [neu] = await tx
+    .insert(schema.payrollRuns)
+    .values({ year, month, zahltag: zahltag ?? monatsgrenzen(year, month).letzter })
+    .onConflictDoNothing()
+    .returning({ id: schema.payrollRuns.id });
+  // Ohne Zeile hat ihn gerade ein gleichzeitiger Vorgang angelegt
+  return neu ? neu.id : lohnlauf(tx, year, month, zahltag);
 }
 
 /**
@@ -258,11 +265,7 @@ export async function einmalzahlungNachAustritt(actor: string, input: z.input<ty
     if (aktiv) throw new LohnError("Für den Monat gibt es schon eine Abrechnung.");
     const r = await berechneMitBezuegen(tx, e, { id: null, year, month, zahltag }, await bundesland(tx), 0, { einmalzahlung, leistungen: [] });
     if (!r.ok) throw new LohnError(r.meldung);
-    const [run] = await tx
-      .select({ id: schema.payrollRuns.id })
-      .from(schema.payrollRuns)
-      .where(and(eq(schema.payrollRuns.year, year), eq(schema.payrollRuns.month, month)));
-    const runId = run?.id ?? (await lohnlauf(tx, year, month, zahltag));
+    const runId = await lohnlauf(tx, year, month, null);
     await tx.insert(schema.payslips).values({ runId, employeeId: e.id, year, month, zahltag, replacesId: offenStorniert?.id ?? null, ...werte(r) });
   });
 }

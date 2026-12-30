@@ -44,9 +44,10 @@ Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 S
 Ist die Anstellung eines Gesellschafter-Geschäftsführers beendet, erfasst **Monat abrechnen** ihn nicht mehr. Für eine spätere Zahlung, etwa die Tantieme des letzten Jahres, wählst du den Monat der Zahlung und füllst die Karte **Einmalzahlung nach dem Austritt** aus. Es entsteht ein Entwurf nur mit dieser Zahlung.
 
 - Steuerklasse und Kirchensteuermerkmal gelten nach dem Stand am Ende des Zahlungsmonats (R 39b.6 Abs. 3 LStR). Ruf die ELStAM dafür neu ab und ändere vorher die Stammdaten, etwa auf Steuerklasse VI, wenn die Person inzwischen einen anderen Hauptarbeitgeber hat.
-- Den voraussichtlichen Jahresarbeitslohn trägst du nach den Angaben der Person ein, Haben schlägt ihn hier nicht vor. In Steuerklasse VI zählt Lohn anderer Arbeitgeber nicht mit; ohne weiteren Lohn aus dieser Beschäftigung ist es 0,00 €.
+- Den voraussichtlichen Jahresarbeitslohn trägst du nach den Angaben der Person ein, Haben schlägt ihn hier nicht vor. Lohn, den die Firma im selben Jahr schon gezahlt hat, gehört dazu; fehlt er, warnt der Entwurf. In Steuerklasse VI zählt nur dieser, Lohn anderer Arbeitgeber nicht. Endete die Beschäftigung in einem früheren Jahr, sind es dann 0,00 €.
+- Macht die Person keine Angaben, rechnest du den von dir im Jahr gezahlten Lohn auf ein ganzes Jahr hoch (R 39b.6 Abs. 3 Satz 3 LStR).
 - Der Zahltag muss im gewählten Monat liegen.
-- Die Lohnsteuerbescheinigung dafür übermittelst du in Mein ELSTER; Haben [bescheinigt](lohn-bescheinigung.md) diesen Fall nicht.
+- Für die Zahlung braucht es eine eigene [Lohnsteuerbescheinigung](lohn-bescheinigung.md#einmalzahlung-nach-dem-austritt).
 
 ### Leistungen neben dem Gehalt
 

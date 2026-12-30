@@ -186,6 +186,11 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
               <Zeile key={z.payslipId} zahlung={z} selected={selected.has(z.payslipId)} onSelect={(on) => toggle(z.payslipId, on)} />
             ))}
           </div>
+          {new Set(chosen.map((z) => z.zahltag)).size > 1 && (
+            <p className="small" style={{ margin: 0, color: "var(--warn-ink)" }} role="note">
+              Die ausgewählten Abrechnungen haben verschiedene Zahltage. Die Datei überweist alle am selben Tag.
+            </p>
+          )}
           <Auswahlzeile payable={payable} chosen={chosen.length} total={total} busy={busy} onSelectAll={(ids) => setSelected(new Set(ids))} />
         </>
       )}

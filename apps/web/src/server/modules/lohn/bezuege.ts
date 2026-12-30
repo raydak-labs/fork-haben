@@ -131,6 +131,24 @@ export async function bezuegeEingabe(tx: Tx, e: Employee, m: Lohnmonat, entgelt:
   return { eingabe: { zahltag: m.zahltag, leistungen, ...(einmalzahlung ? { einmalzahlung } : {}) }, hinweise };
 }
 
+/** Der schon abgerechnete Lohn des Jahres gehört immer zum Jahresarbeitslohn (R 39b.6 LStR) */
+function zuNiedrig(jahresarbeitslohn: number, e: Employee, m: Lohnmonat, entgelt: number, abrechnungen: AndereAbrechnung[]): string[] {
+  const monate = abrechnungen.map((a) => a.monat).filter((monat) => monat < m.month);
+  const { betrag } = voraussichtlicherJahresarbeitslohn({
+    monat: m.month,
+    entgelt,
+    monatsgehalt: 0,
+    sachbezugIm: (monat) => dienstwagenIm(e, m.year, monat),
+    beschaeftigt: [...monate, m.month],
+    abrechnungen,
+  });
+  return jahresarbeitslohn < betrag
+    ? [
+        `Der eingetragene Jahresarbeitslohn von ${formatEuro(jahresarbeitslohn)} ist kleiner als der Lohn, den Haben ${m.year} schon abgerechnet hat (${formatEuro(betrag)}). Die Lohnsteuer ist dann zu niedrig.`,
+      ]
+    : [];
+}
+
 function einmalzahlungEingabe(
   e: Employee,
   m: Lohnmonat,
@@ -139,7 +157,10 @@ function einmalzahlungEingabe(
   abrechnungen: AndereAbrechnung[],
 ): Pick<Zusatz, "einmalzahlung"> & { hinweise: string[] } {
   if (!z) return { hinweise: [] };
-  if (z.jahresarbeitslohn !== null) return { einmalzahlung: { ...z, jahresarbeitslohn: z.jahresarbeitslohn, geschaetzt: false }, hinweise: [] };
+  if (z.jahresarbeitslohn !== null) {
+    const { jahresarbeitslohn } = z;
+    return { einmalzahlung: { ...z, jahresarbeitslohn, geschaetzt: false }, hinweise: zuNiedrig(jahresarbeitslohn, e, m, entgelt, abrechnungen) };
+  }
   const monate = monateMitLohn(e, m.year);
   const { betrag, ohneAbrechnung } = voraussichtlicherJahresarbeitslohn({
     monat: m.month,
@@ -187,6 +208,9 @@ export async function uebernommeneLeistungen(tx: Tx, employeeId: string, year: n
   return vorher ? wiederkehrendeLeistungen(vorher.bestandteile) : [];
 }
 
+/** Beginn eines Hinweises, der nur beim Anlegen entsteht; ein Neuberechnen ohne die Leistung hat ihn nicht */
+export const NICHT_UEBERNOMMEN = "Aus der vorigen Abrechnung nicht übernommen: ";
+
 /**
  * Rechnet mit den übernommenen Leistungen. Was nach einer Änderung der Stammdaten nicht mehr geht (etwa pauschal versteuerte
  * mit Kirchensteuerpflicht), fällt mit einem Hinweis weg, statt den Entwurf zu verhindern: Nur dort ließe es sich entfernen.
@@ -198,6 +222,6 @@ export function mitUebernommenen<R extends LohnabrechnungErgebnis>(
   const einzeln = leistungen.map((l) => ({ l, r: rechne([l]) }));
   return {
     ergebnis: rechne(einzeln.flatMap(({ l, r }) => (r.ok ? [l] : []))),
-    hinweise: einzeln.flatMap(({ r }) => (r.ok ? [] : [`Aus der vorigen Abrechnung nicht übernommen: ${r.meldung}`])),
+    hinweise: einzeln.flatMap(({ r }) => (r.ok ? [] : [`${NICHT_UEBERNOMMEN}${r.meldung}`])),
   };
 }
