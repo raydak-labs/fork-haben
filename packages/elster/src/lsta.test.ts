@@ -1,6 +1,6 @@
 import type { LstaKennzahlen } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { buildLStAXml, lstaAusfuellliste, type LStAInput, nurMeinElster } from "./lsta.ts";
+import { buildLStAXml, lstaAusfuellliste, type LStAInput } from "./lsta.ts";
 import { datenartVersionFromXml } from "./xml.ts";
 
 const null3 = { vorjahr: 0, lfdJahr: 0, folgejahr: 0 };
@@ -112,15 +112,22 @@ describe("Lohnsteuer-Anmeldung", () => {
 describe("pauschale Lohnsteuer (Kz 41)", () => {
   const kennzahlen: LstaKennzahlen = { ...GGF_NOVEMBER, kz41: { vorjahr: 0, lfdJahr: 12_50, folgejahr: 0 }, kz48: 1_301_83, kz83: 1_404_97 };
 
-  it("steht in der Ausfüllliste nach Kz 42", () => {
-    const { felder } = lstaAusfuellliste({ ...basis, kennzahlen });
-    expect(felder.map((f) => f.kennung).slice(0, 5)).toEqual(["Kz42_lfdJahr", "Kz42", "Kz41_lfdJahr", "Kz41", "Kz48"]);
-    expect(felder[3]).toEqual({ kennung: "Kz41", bezeichnung: "Summe der pauschalen Lohnsteuer (ohne § 37b EStG) (Kz 41)", eingabe: "12,50" });
+  const reihenfolge = (year: number, k = kennzahlen) =>
+    [...buildLStAXml({ ...basis, zeitraum: { year, zeitraum: 11 }, kennzahlen: k }).matchAll(/<(Kz4\w+)>([^<]*)</g)].map(([, kz, wert]) => `${kz}=${wert}`);
+
+  it("steht als Summe 2026 vor und ab 2027 nach Kz 42", () => {
+    expect(reihenfolge(2026)).toEqual(["Kz41=12.50", "Kz42_lfdJahr=1289.33", "Kz42=1289.33", "Kz48=1301.83", "Kz49=0.00"]);
+    expect(reihenfolge(2027)).toEqual(["Kz42_lfdJahr=1289.33", "Kz42=1289.33", "Kz41=12.50", "Kz48=1301.83", "Kz49=0.00"]);
   });
 
-  it("geht nicht über ERiC, solange der Platz im Schema nicht geprüft ist", () => {
-    expect(() => buildLStAXml({ ...basis, kennzahlen })).toThrow("Mein ELSTER");
-    expect([nurMeinElster(kennzahlen), nurMeinElster(GGF_NOVEMBER)]).toEqual([true, false]);
+  it("steht in der Ausfüllliste", () => {
+    const { felder } = lstaAusfuellliste({ ...basis, kennzahlen });
+    expect(felder[0]).toEqual({ kennung: "Kz41", bezeichnung: "Summe der pauschalen Lohnsteuer (ohne § 37b EStG) (Kz 41)", eingabe: "12,50" });
+  });
+
+  it("ist nie negativ", () => {
+    const negativ = { ...kennzahlen, kz41: { vorjahr: 0, lfdJahr: -12_50, folgejahr: 0 }, kz48: 1_276_83, kz83: 1_379_97 };
+    expect(() => buildLStAXml({ ...basis, kennzahlen: negativ })).toThrow("nicht negativ");
   });
 });
 

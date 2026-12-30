@@ -170,7 +170,6 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
 
     const anmeldung = await lohn.lstaOverview({ year: 2026, zeitraum: 8 }, heute);
     expect(anmeldung.kennzahlen).toMatchObject({ kz41: { lfdJahr: 51_50 }, kz42: { lfdJahr: 1289_33 }, kz49: { lfdJahr: 2_82 }, kz83: 1289_33 + 54_32 });
-    expect(anmeldung.nurMeinElster).toBe(true);
 
     const september = await entwurf(id, 9);
     expect(september.auszahlung).toBe(netto + 50_00);
