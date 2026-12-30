@@ -23,7 +23,7 @@ Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine fes
 
 Was offen ist und an den nächsten Zahltagen kommt, zeigt die [Liquiditätsvorschau](liquiditaet.md#liquiditätsvorschau).
 
-**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung-manuell.md) darauf lehnt Haben ab. Die Konten für den Sachbezug bleiben frei bebuchbar.
+**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung-manuell.md) darauf lehnt Haben ab. Frei bebuchbar bleiben die Konten für den Sachbezug und für [Tantiemen](buchhaltung-buchungssaetze-lohn.md#tantieme).
 
 Ausnahme ist die Eröffnung: Offene Lohnverbindlichkeiten aus der bisherigen Buchhaltung, etwa die Lohnsteuer für Dezember, übernimmst du dort und bezahlst sie im neuen Jahr über die Bank.
 

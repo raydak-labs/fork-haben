@@ -25,6 +25,20 @@ Frühere Entwürfe sozialversicherungspflichtig Beschäftigter und festgeschrieb
 
 Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**. Mit [Dienstwagen](lohn-dienstwagen.md) ist das Entgelt der Barlohn; den Sachbezug rechnet Haben hinzu.
 
+### Einmalzahlung
+
+Eine Tantieme oder eine andere Einmalzahlung an einen Gesellschafter-Geschäftsführer trägst du im Entwurf ein: Art, Betrag und auf Wunsch die Bezeichnung für die Entgeltabrechnung. Je Abrechnung geht eine.
+
+Einmalzahlungen sind sonstige Bezüge. Die Lohnsteuer darauf ist der Unterschied der Jahressteuer mit und ohne die Zahlung (§ 39b Abs. 3 EStG). Dafür braucht Haben den **voraussichtlichen Jahresarbeitslohn** ohne diese Zahlung. Lässt du das Feld leer, zählt Haben zusammen:
+
+- den Lohn der anderen Abrechnungen des Jahres, auch frühere Einmalzahlungen,
+- für Monate ohne Abrechnung das Monatsgehalt,
+- den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md), solange er überlassen ist.
+
+Der Entwurf nennt den Betrag und die vergangenen Monate, zu denen eine Abrechnung fehlt. Trag den Jahresarbeitslohn selbst ein, wenn du es besser weißt, etwa bei einer Gehaltserhöhung oder Arbeitslohn aus einem früheren Dienstverhältnis im selben Jahr. Ändert eine andere Abrechnung den Vorschlag, rechnest du den Entwurf vor dem Festschreiben neu.
+
+Eine Einmalzahlung gehört in das Jahr, in dem sie gezahlt wird (§ 38a Abs. 1 Satz 3 EStG), also eine Tantieme für 2025 mit Zahlung 2026 in das Jahr 2026. Der Zahltag muss deshalb im Jahr der Abrechnung liegen.
+
 ## Prüfen und festschreiben
 
 Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; mit [Dienstwagen](lohn-dienstwagen.md) steht der Sachbezug zwischen Netto und Auszahlung als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
@@ -35,7 +49,7 @@ Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Aus
 
 - solange Anschrift oder Steuer-ID fehlen, im Minijob zusätzlich Versicherungsnummer, Personengruppe oder Beitragsgruppen,
 - wenn die Stammdaten seit dem Entwurf geändert sind;
-- wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen) oder Haben nach einem Update anders rechnet.
+- wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen), bei einer Einmalzahlung eine andere Abrechnung des Jahres dazukam oder Haben nach einem Update anders rechnet.
 
 Im letzten Fall rechnest du den Entwurf neu.
 
@@ -49,7 +63,7 @@ Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornie
 
 - hält das Storno mit Tag und Grund in einer eigenen, versiegelten Zeile fest und lässt die Abrechnung selbst unverändert,
 - bucht gegen,
-- legt einen neuen Entwurf für denselben Monat an, wenn sich der Lohn mit den aktuellen Stammdaten berechnen lässt. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
+- legt einen neuen Entwurf für denselben Monat an, wenn sich der Lohn mit den aktuellen Stammdaten berechnen lässt. Er beginnt mit dem Monatsgehalt und behält die Einmalzahlung. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
 
 ## Entgeltabrechnung
 
@@ -57,7 +71,7 @@ Das PDF ist die Abrechnung in Textform nach § 108 Abs. 1 GewO und als Bescheini
 
 - Arbeitgeber, Beschäftigter mit Anschrift und Geburtsdatum, Versicherungsnummer, Beginn und im letzten Monat Ende der Beschäftigung, Abrechnungszeitraum mit Steuer- und SV-Tagen;
 - Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal und Steuer-ID; Beitragsgruppenschlüssel, Einzugsstelle, Kennziffer der Pflegeversicherung;
-- jeden Bezug mit Art und Wirkung auf Steuer-, SV- und Gesamtbrutto, die Bruttoentgelte, die gesetzlichen Abzüge, Netto und Auszahlungsbetrag;
+- jeden Bezug mit Art und Wirkung auf Steuer-, SV- und Gesamtbrutto, die Bruttoentgelte, die gesetzlichen Abzüge (auf laufende und einmalige Bezüge getrennt), Netto und Auszahlungsbetrag;
 - mit [Dienstwagen](lohn-dienstwagen.md) den Sachbezug als Bezug und, weil er nicht ausgezahlt wird, als Abzug zwischen Netto und Auszahlungsbetrag (§ 1 Abs. 2 Nr. 6 und 7 EntgBV);
 - zur Information, was der Arbeitgeber zusätzlich trägt.
 
@@ -73,7 +87,7 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung;
+- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung;
 - den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.

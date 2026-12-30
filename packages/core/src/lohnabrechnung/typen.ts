@@ -76,6 +76,25 @@ export interface LohnStammdaten {
   minijob: { rvBefreit: boolean; pauschsteuer: boolean };
 }
 
+/** Einmalzahlungen nach dem Konto, auf das sie gebucht werden */
+export const EINMALZAHLUNGEN = {
+  tantieme: "Tantieme",
+  sonstige: "Andere Einmalzahlung",
+} as const;
+
+export type EinmalzahlungArt = keyof typeof EINMALZAHLUNGEN;
+
+export interface Einmalzahlung {
+  art: EinmalzahlungArt;
+  /** Text auf der Entgeltabrechnung, etwa „Tantieme 2025“ */
+  bezeichnung: string;
+  betrag: Cents;
+  /** Voraussichtlicher Jahresarbeitslohn ohne diese Einmalzahlung (§ 39b Abs. 3 Satz 1 EStG) */
+  jahresarbeitslohn: Cents;
+  /** Aus Abrechnungen und Monatsgehalt vorgeschlagen, nicht eingetragen */
+  geschaetzt: boolean;
+}
+
 export interface LohnabrechnungEingabe {
   jahr: number;
   /** 1 bis 12 */
@@ -87,6 +106,19 @@ export interface LohnabrechnungEingabe {
   bundesland: Bundesland;
   /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */
   entgelt?: Cents;
+  /** Tag der Lohnzahlung, JJJJ-MM-TT; nur für Bezüge nötig, die in das Jahr der Zahlung gehören */
+  zahltag?: string;
+  einmalzahlung?: Einmalzahlung;
+}
+
+/** Steuer auf eine Einmalzahlung; in `lohnsteuer`, `soli` und `kirchensteuer` der Abrechnung enthalten */
+export interface SonstigerBezug {
+  art: EinmalzahlungArt;
+  jahresarbeitslohn: Cents;
+  geschaetzt: boolean;
+  lohnsteuer: Cents;
+  soli: Cents;
+  kirchensteuer: Cents;
 }
 
 /**
@@ -107,6 +139,8 @@ export interface Bestandteil {
    * und in Abrechnungen aus der Zeit vor #2293; an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
    */
   sachbezug?: "kfz";
+  /** Nur an einer Einmalzahlung */
+  sonstigerBezug?: SonstigerBezug;
 }
 
 export interface Lohnabrechnung {
@@ -114,7 +148,7 @@ export interface Lohnabrechnung {
   bestandteile: Bestandteil[];
   /** Gesamtbruttoentgelt (§ 1 Abs. 2 Nr. 2 Buchst. c EBV) */
   brutto: Cents;
-  /** Steuerpflichtiger laufender Arbeitslohn (RE4 im PAP) */
+  /** Steuerpflichtiger Arbeitslohn: laufend (RE4 im PAP) und sonstige Bezüge (SONSTB) */
   steuerBrutto: Cents;
   /** Sozialversicherungsbruttoentgelt */
   svBrutto: Cents;

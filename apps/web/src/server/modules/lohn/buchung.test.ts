@@ -121,6 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
           pauschsteuer: 0,
           netto: 2640_17,
           auszahlung: 2640_17,
+          bestandteile: [],
         },
         books.kontenrahmen,
         books.rechtsform,

@@ -1,4 +1,4 @@
-import type { Beschaeftigungsart } from "./lohnabrechnung/index.ts";
+import type { Beschaeftigungsart, Bestandteil } from "./lohnabrechnung/index.ts";
 import { type Cents, roundHalfAwayFromZero } from "./money.ts";
 import { ACCOUNTS } from "./kontenplan.ts";
 import type { Kontenrahmen, PostingLine } from "./posting.ts";
@@ -50,10 +50,21 @@ export const LOHN_KONTEN = {
   },
 } as const satisfies Record<Kontenrahmen, Record<string, string>>;
 
+/**
+ * Aufwandskonten einzelner Lohnbestandteile, DATEV-Kontenrahmen 2026: SKR03 4126 / SKR04 6026 „Tantiemen
+ * Gesellschafter-Geschäftsführer“. Anders als LOHN_KONTEN kein Nebenbuch: Die Rückstellung für eine Tantieme bildet und
+ * verbraucht eine manuelle Buchung auf demselben Konto.
+ */
+export const LOHN_BESTANDTEIL_KONTEN = {
+  SKR03: { tantieme: "4126" },
+  SKR04: { tantieme: "6026" },
+} as const satisfies Record<Kontenrahmen, Record<string, string>>;
+
 export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
   SKR03: {
     "4120": "Gehälter",
     "4124": "Geschäftsführergehälter der GmbH-Gesellschafter",
+    "4126": "Tantiemen Gesellschafter-Geschäftsführer",
     "4130": "Gesetzliche soziale Aufwendungen",
     "4144": "Soziale Abgaben für Minijobber",
     "4194": "Pauschale Steuer für Minijobber",
@@ -65,6 +76,7 @@ export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
   SKR04: {
     "6020": "Gehälter",
     "6024": "Geschäftsführergehälter der GmbH-Gesellschafter",
+    "6026": "Tantiemen Gesellschafter-Geschäftsführer",
     "6110": "Gesetzliche soziale Aufwendungen",
     "6171": "Soziale Abgaben für Minijobber",
     "6036": "Pauschale Steuer für Minijobber",
@@ -90,6 +102,8 @@ export interface LohnBuchungsAbrechnung {
   pauschsteuer: Cents;
   netto: Cents;
   auszahlung: Cents;
+  /** Einmalzahlungen haben eigene Aufwandskonten */
+  bestandteile: readonly Bestandteil[];
 }
 
 /*
@@ -149,12 +163,14 @@ const soll = (account: string, amount: Cents): PostingLine => ({ account, debit:
 const haben = (account: string, amount: Cents): PostingLine => ({ account, debit: 0, credit: amount, taxCode: null });
 const betrag = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
+const tantiemen = (a: LohnBuchungsAbrechnung): Cents => a.bestandteile.filter((b) => b.sonstigerBezug?.art === "tantieme").reduce((s, b) => s + b.betrag, 0);
+
 /** Was sich an der Abrechnung nicht buchen lässt; null = buchbar */
 function nichtBuchbar(a: LohnBuchungsAbrechnung, rechtsform: Rechtsform, sb: LohnSachbezug): string | null {
   const werte = [a.brutto, a.lohnsteuer, a.soli, a.kirchensteuer, a.svArbeitnehmer, a.svArbeitgeber, a.pauschsteuer, a.netto, a.auszahlung];
   if (![...werte, sb.sachbezugKfz, sb.fahrtkostenzuschuss].every(betrag)) return "Die Abrechnung enthält ungültige Beträge.";
-  if (sb.sachbezugKfz + sb.fahrtkostenzuschuss > a.brutto)
-    return "Sachbezug Dienstwagen und Fahrtkostenzuschuss sind Teil des Bruttos und können zusammen nicht höher sein.";
+  if (sb.sachbezugKfz + sb.fahrtkostenzuschuss + tantiemen(a) > a.brutto)
+    return "Tantieme, Sachbezug Dienstwagen und Fahrtkostenzuschuss sind Teil des Bruttos und können zusammen nicht höher sein.";
   if (a.brutto - a.lohnsteuer - a.soli - a.kirchensteuer - a.svArbeitnehmer !== a.netto)
     return "Brutto, Abzüge und Netto der Abrechnung passen nicht zusammen.";
   if (a.pauschsteuer > a.svArbeitgeber || (a.pauschsteuer > 0 && a.art !== "minijob")) return "Eine Pauschsteuer gibt es nur im Minijob.";
@@ -201,7 +217,8 @@ export function lohnBuchung(
   const minijob = a.art === "minijob";
   const aufwand = a.art === "ggf" ? k.ggf : minijob ? k.minijob : k.gehaelter;
   const lines = [
-    soll(aufwand, a.brutto - sb.sachbezugKfz - sb.fahrtkostenzuschuss),
+    soll(aufwand, a.brutto - tantiemen(a) - sb.sachbezugKfz - sb.fahrtkostenzuschuss),
+    soll(LOHN_BESTANDTEIL_KONTEN[kontenrahmen].tantieme, tantiemen(a)),
     soll(a.art === "ggf" ? s.sachzuwendungenGgf : s.sachzuwendungen, sb.sachbezugKfz),
     soll(s.fahrtkosten, sb.fahrtkostenzuschuss),
     soll(minijob ? k.minijobSozial : k.sozial, a.svArbeitgeber - a.pauschsteuer),

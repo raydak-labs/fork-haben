@@ -22,6 +22,7 @@ const zeile = (monat: number, mehr: Partial<LohnkontoZeile> = {}): LohnkontoZeil
   brutto: 6000_00,
   sachbezug: 0,
   steuerBrutto: 6000_00,
+  sonstigeBezuege: 0,
   steuerfrei: 0,
   pauschalBrutto: 0,
   lohnsteuer: 1289_33,
@@ -68,10 +69,10 @@ describe("Lohnkonto (§ 41 EStG, § 4 LStDV)", () => {
     expect(zeilen).toContain("Geburtsdatum;12.04.1980");
     expect(zeilen).toContain("Anschrift;Lindenweg 1, 28195 Bremen");
     expect(zeilen).toContain(
-      "Tag der Zahlung;Zeitraum;Art;Merkmale;Bruttoarbeitslohn;davon Sachbezug Dienstwagen;Steuerpflichtig;Steuerfrei;Pauschal besteuert;Lohnsteuer;Solidaritätszuschlag;Kirchensteuer;Pauschsteuer;SV Arbeitnehmer;SV Arbeitgeber;Netto",
+      "Tag der Zahlung;Zeitraum;Art;Merkmale;Bruttoarbeitslohn;davon Sachbezug Dienstwagen;Steuerpflichtig;davon sonstige Bezüge;Steuerfrei;Pauschal besteuert;Lohnsteuer;Solidaritätszuschlag;Kirchensteuer;Pauschsteuer;SV Arbeitnehmer;SV Arbeitgeber;Netto",
     );
-    expect(zeilen).toContain("28.10.2026;10/2026;Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
-    expect(zeilen).toContain("Summe;;;;6000,00;0,00;6000,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
+    expect(zeilen).toContain("28.10.2026;10/2026;Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
+    expect(zeilen).toContain("Summe;;;;6000,00;0,00;6000,00;0,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
   });
 
   // § 4 Abs. 2 Nr. 3 LStDV: Arbeitslohn getrennt nach Barlohn und Sachbezügen; der Barlohn ist das Brutto ohne die Spalte „davon“

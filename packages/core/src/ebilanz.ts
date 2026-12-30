@@ -3,7 +3,7 @@ import { anlagenKonten } from "./ebilanz-anlagen.ts";
 import { erloesZiele } from "./ebilanz-erloese.ts";
 import { bankSachkonten } from "./bank-sachkonto.ts";
 import { postenForSaldo, type Posten } from "./hgb.ts";
-import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
+import { LOHN_BESTANDTEIL_KONTEN, LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
 import type { Cents } from "./money.ts";
 import { mitFrueherenKonten } from "./kontenaenderungen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./posting.ts";
@@ -160,6 +160,7 @@ function lohnKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
     [s.kfzOhneUst, [kfz]],
     [k.gehaelter, [`${STAFF}.salaries.misc`]],
     [k.ggf, [`${STAFF}.salaries.managerPartner`]],
+    [LOHN_BESTANDTEIL_KONTEN[kontenrahmen].tantieme, [`${STAFF}.salaries.managerPartner`]],
     [k.minijob, [`${STAFF}.salaries.minijobs`]],
     [k.minijobPauschsteuer, [`${STAFF}.salaries.minijobs`]],
     [k.sozial, [sozial]],

@@ -1,4 +1,4 @@
-import { lohnsteuerbescheinigung, lstbFrist, lstbWerteGleich, type LstbAbrechnung, type LstbErgebnis } from "@haben/core";
+import { lohnsteuerbescheinigung, lstbFrist, lstbWerteGleich, sonstigeBezuege, type LstbAbrechnung, type LstbErgebnis } from "@haben/core";
 import { lstbOhneSchnittstelle } from "@haben/elster";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -24,6 +24,7 @@ async function abrechnungenDesJahres(year: number, q: Db | Tx) {
       zahltag: p.zahltag,
       mitarbeiter: p.mitarbeiter,
       steuerBrutto: p.steuerBrutto,
+      bestandteile: p.bestandteile,
       svBrutto: p.svBrutto,
       lohnsteuer: p.lohnsteuer,
       soli: p.soli,
@@ -94,6 +95,7 @@ export async function lstbMitarbeiter(year: number, heute: string, q: Db | Tx = 
             zahltag: a.zahltag,
             stammdaten: a.mitarbeiter.lohn,
             steuerBrutto: a.steuerBrutto,
+            sonstigeBezuege: sonstigeBezuege(a.bestandteile),
             svBrutto: a.svBrutto,
             lohnsteuer: a.lohnsteuer,
             soli: a.soli,

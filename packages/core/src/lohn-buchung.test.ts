@@ -3,8 +3,16 @@ import { ASSET_ACCOUNTS } from "./afa.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { postenForSaldo, postenOf } from "./hgb.ts";
 import { euerZuordnung } from "./journal-euer.ts";
-import { lohnabrechnung, type LohnStammdaten } from "./lohnabrechnung/index.ts";
-import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN, lohnBuchung, lohnStornoBuchung, type LohnBuchungsAbrechnung, type LohnSachbezug } from "./lohn-buchung.ts";
+import { lohnabrechnung, type LohnabrechnungEingabe, type LohnStammdaten } from "./lohnabrechnung/index.ts";
+import {
+  LOHN_BESTANDTEIL_KONTEN,
+  LOHN_KONTEN,
+  LOHN_SACHBEZUG_KONTEN,
+  lohnBuchung,
+  lohnStornoBuchung,
+  type LohnBuchungsAbrechnung,
+  type LohnSachbezug,
+} from "./lohn-buchung.ts";
 import { ledgerManagedAccounts, manualPostingIssues } from "./manual.ts";
 import { PAUSCHALE_KONTEN } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen, type PostingLine } from "./posting.ts";
@@ -43,10 +51,11 @@ const BESTAND: LohnBuchungsAbrechnung = {
   pauschsteuer: 0,
   netto: 2640_17,
   auszahlung: 2640_17,
+  bestandteile: [],
 };
 
-function abrechnung(stammdaten: LohnStammdaten): LohnBuchungsAbrechnung {
-  const r = lohnabrechnung({ jahr: 2026, monat: 10, geburtsdatum: "1980-04-12", bundesland: "HB", stammdaten });
+function abrechnung(stammdaten: LohnStammdaten, mehr: Partial<LohnabrechnungEingabe> = {}): LohnBuchungsAbrechnung {
+  const r = lohnabrechnung({ jahr: 2026, monat: 10, geburtsdatum: "1980-04-12", bundesland: "HB", stammdaten, ...mehr });
   if (!r.ok) throw new Error(r.meldung);
   return {
     art: stammdaten.art,
@@ -59,6 +68,7 @@ function abrechnung(stammdaten: LohnStammdaten): LohnBuchungsAbrechnung {
     pauschsteuer: r.sv.pauschsteuer,
     netto: r.netto,
     auszahlung: r.auszahlung,
+    bestandteile: r.bestandteile,
   };
 }
 
@@ -85,6 +95,24 @@ describe("Lohnbuchung je Abrechnung", () => {
       ["3720", 0, 4594_64],
       ["3730", 0, 1289_33 + 116_03],
     ]);
+  });
+
+  it.each([
+    ["SKR03", "4124", "4126", "1740", "1741"],
+    ["SKR04", "6024", "6026", "3720", "3730"],
+  ] as const)("%s: Tantieme auf ihrem eigenen Konto, eine andere Einmalzahlung beim Gehalt", (kr, gehalt, tantieme, verbLohn, verbLohnsteuer) => {
+    const mit = (art: "tantieme" | "sonstige") => {
+      const einmalzahlung = { art, bezeichnung: "Einmalig", betrag: 20_000_00, jahresarbeitslohn: 72_000_00, geschaetzt: false };
+      return abrechnung(GGF, { zahltag: "2026-10-28", einmalzahlung });
+    };
+    // Steuer laufend 1.289,33 + 116,03 €, auf die Einmalzahlung 8.322,00 + 457,71 + 748,98 € (sonstiger-bezug.test.ts)
+    const steuer = 1289_33 + 116_03 + 8322_00 + 457_71 + 748_98;
+    const verbindlichkeiten = [
+      [verbLohn, 0, 26_000_00 - steuer],
+      [verbLohnsteuer, 0, steuer],
+    ];
+    expect(zeilen(buche(mit("tantieme"), kr))).toEqual([[gehalt, 6000_00, 0], [tantieme, 20_000_00, 0], ...verbindlichkeiten]);
+    expect(zeilen(buche(mit("sonstige"), kr))).toEqual([[gehalt, 26_000_00, 0], ...verbindlichkeiten]);
   });
 
   it("SKR04: Lohnsteuer auf 3730, nie auf SKR03 3730 Erhaltene Skonti", () => {
@@ -294,8 +322,8 @@ describe("Lohnkonten im Kontenrahmen", () => {
   it.each(["SKR03", "SKR04"] as const)("%s: keine Kollision mit anderen Konten von Haben", (kr) => {
     const andere = andereKonten(kr);
     for (const konto of Object.values(LOHN_KONTEN[kr])) expect(andere.has(konto), konto).toBe(false);
-    // Sachbezug und Fahrtkostenzuschuss (#3052) auf eigenen Konten, auch nicht auf denen der Lohnbuchung
-    for (const konto of Object.values(LOHN_SACHBEZUG_KONTEN[kr])) {
+    // Tantieme, Sachbezug und Fahrtkostenzuschuss (#3052) auf eigenen Konten, auch nicht auf denen der Lohnbuchung
+    for (const konto of [...Object.values(LOHN_SACHBEZUG_KONTEN[kr]), ...Object.values(LOHN_BESTANDTEIL_KONTEN[kr])]) {
       expect(andere.has(konto), konto).toBe(false);
       expect(Object.values(LOHN_KONTEN[kr]), konto).not.toContain(konto);
     }
@@ -333,6 +361,7 @@ describe("Lohnkonten im Kontenrahmen", () => {
     const staff = "is.netIncome.regular.operatingTC.staff";
     expect(ebilanzPosition(kr, k.gehaelter, 100)).toBe(`${staff}.salaries.misc`);
     expect(ebilanzPosition(kr, k.ggf, 100)).toBe(`${staff}.salaries.managerPartner`);
+    expect(ebilanzPosition(kr, LOHN_BESTANDTEIL_KONTEN[kr].tantieme, 100)).toBe(`${staff}.salaries.managerPartner`);
     expect(ebilanzPosition(kr, k.minijob, 100)).toBe(`${staff}.salaries.minijobs`);
     expect(ebilanzPosition(kr, k.minijobPauschsteuer, 100)).toBe(`${staff}.salaries.minijobs`);
     expect(ebilanzPosition(kr, k.sozial, 100)).toBe(`${staff}.social.socExp.other`);
@@ -385,6 +414,20 @@ describe("Nebenbuch Lohn (manuelle Buchungen)", () => {
       "gmbh",
     );
     expect(gutschein).toEqual([]);
+  });
+
+  it("lässt das Tantiemekonto für die Rückstellung offen", () => {
+    for (const [kr, rueckstellung] of [
+      ["SKR03", "0970"],
+      ["SKR04", "3070"],
+    ] as const) {
+      const konto = LOHN_BESTANDTEIL_KONTEN[kr].tantieme;
+      const zeilen = [
+        { account: konto, debit: 100_00, credit: 0 },
+        { account: rueckstellung, debit: 0, credit: 100_00 },
+      ];
+      expect(manualPostingIssues(zeilen, kr, "gmbh")).toEqual([]);
+    }
   });
 
   it("SKR03: manuelle Umbuchung auf 4120 abgelehnt", () => {

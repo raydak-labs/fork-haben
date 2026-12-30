@@ -39,6 +39,7 @@ const MINIJOB: LohnStammdaten = { ...GGF, art: "minijob", monatsgehalt: 603_00, 
 const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zahltag">> = {
   "400000": {
     steuerBrutto: 400000,
+    sonstigeBezuege: 0,
     svBrutto: 400000,
     lohnsteuer: 53066,
     soli: 0,
@@ -54,6 +55,7 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
   },
   "150000": {
     steuerBrutto: 150000,
+    sonstigeBezuege: 0,
     svBrutto: 150000,
     lohnsteuer: 991,
     soli: 0,
@@ -69,6 +71,7 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
   },
   "600000": {
     steuerBrutto: 600000,
+    sonstigeBezuege: 0,
     svBrutto: 600000,
     lohnsteuer: 108525,
     soli: 0,
@@ -94,6 +97,7 @@ function abrechnung(stammdaten: LohnStammdaten, monat: number, jahr = 2026, entg
     zahltag: `${jahr}-${String(monat).padStart(2, "0")}-28`,
     stammdaten,
     steuerBrutto: r.steuerBrutto,
+    sonstigeBezuege: 0,
     svBrutto: r.svBrutto,
     lohnsteuer: r.lohnsteuer,
     soli: r.soli,
@@ -230,6 +234,21 @@ describe("lohnsteuerbescheinigung", () => {
   it("privat versicherter Geschäftsführer: Basisbeitrag des letzten Monats und Summe des Jahres", () => {
     const s: LohnStammdaten = { ...GGF, kv: { art: "privat", basisbeitrag: 650_00, arbeitgeberzuschuss: 0 } };
     expect(bereit(eingabe(s)).pkvBasis).toEqual({ letzterMonat: 650_00, jahr: 7800_00 });
+  });
+
+  it("eine Einmalzahlung zählt in Zeile 3; 2025 mit privater Krankenversicherung nicht unterstützt", () => {
+    const mit = (s: LohnStammdaten, jahr: number) =>
+      monate(1, 12).map((m) => {
+        const a = abrechnung(s, m, jahr);
+        return m === 5 ? { ...a, steuerBrutto: a.steuerBrutto + 20_000_00, sonstigeBezuege: 20_000_00, lohnsteuer: a.lohnsteuer + 8322_00 } : a;
+      });
+    expect(bereit(eingabe(GGF, { abrechnungen: mit(GGF, 2026) }))).toMatchObject({ bruttoarbeitslohn: 92_000_00, lohnsteuer: 12 * 1289_33 + 8322_00 });
+    const privat: LohnStammdaten = { ...GGF, kv: { art: "privat", basisbeitrag: 650_00, arbeitgeberzuschuss: 0 } };
+    expect(bereit(eingabe(privat, { abrechnungen: mit(privat, 2026) })).pkvBasis).toEqual({ letzterMonat: 650_00, jahr: 7800_00 });
+    expect(lohnsteuerbescheinigung(eingabe(privat, { jahr: 2025, abrechnungen: mit(privat, 2025) }))).toMatchObject({
+      status: "nicht-unterstuetzt",
+      meldung: expect.stringContaining("Einmalzahlung 2025"),
+    });
   });
 
   it("Steuerklasse VI: gesetzlich versichert bescheinigt, privat versichert nicht unterstützt", () => {

@@ -29,6 +29,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       z.brutto,
       z.sachbezug,
       z.steuerBrutto,
+      z.sonstigeBezuege,
       z.steuerfrei,
       z.pauschalBrutto,
       z.lohnsteuer,
@@ -59,7 +60,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       { label: "Beschäftigung", value: m.austritt ? `${formatDate(m.eintritt)} – ${formatDate(m.austritt)}` : `seit ${formatDate(m.eintritt)}` },
     ],
     // Lange Köpfe stehen fest in zwei Zeilen: Die Betragsspalten richten sich sonst nach dem ganzen Kopf, und für
-    // „Merkmale“ bleibt bei 16 Spalten und fünfstelligen Beträgen keine Breite mehr (#2293)
+    // „Merkmale“ bleibt bei 17 Spalten und fünfstelligen Beträgen keine Breite mehr (#2293)
     spalten: [
       "Tag der\nZahlung",
       "Zeitraum",
@@ -68,6 +69,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
       "Brutto",
       "davon\nDienstwagen",
       "Steuer-\npflichtig",
+      "davon\neinmalig",
       "Steuer-\nfrei",
       "Pauschal\nversteuert",
       "Lohn-\nsteuer",
@@ -88,6 +90,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
         s.brutto,
         s.sachbezug,
         s.steuerBrutto,
+        s.sonstigeBezuege,
         s.steuerfrei,
         s.pauschalBrutto,
         s.lohnsteuer,
@@ -101,7 +104,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     ],
     leer: k.zeilen.length === 0 ? `Im Jahr ${k.jahr} ist keine Abrechnung festgeschrieben.` : null,
     hinweise: [
-      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Andere Sachbezüge als den Dienstwagen, steuerfreie Bezüge, Freibeträge aus den ELStAM und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
+      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Einmalzahlungen stehen in „Brutto“ und „Steuerpflichtig“ und noch einmal für sich. Andere Sachbezüge als den Dienstwagen, steuerfreie Bezüge, Freibeträge aus den ELStAM und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
       // § 4 Abs. 2 Nr. 3 Satz 2 LStDV: Bezeichnung, Abgabezeitraum, Entgelt und Wert des Sachbezugs
       sachbezug ? `Sachbezug Dienstwagen: ${sachbezug}.` : "",
       k.aufbewahrenBis

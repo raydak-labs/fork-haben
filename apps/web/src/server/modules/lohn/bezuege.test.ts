@@ -1,0 +1,134 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { EmployeeInput } from "./employees.ts";
+
+/* Bezüge neben dem Monatsgehalt mit Postgres: Entwurf, Festschreiben mit Buchung, Storno und Lohnkonto (docs/lohn-abrechnung.md) */
+
+const GGF: EmployeeInput = {
+  vorname: "Erika",
+  nachname: "Muster",
+  strasse: "Lindenweg 1",
+  plz: "28195",
+  ort: "Bremen",
+  geburtsdatum: "1980-04-12",
+  steuerId: "86095742719",
+  steuerklasse: 1,
+  konfession: "ev",
+  art: "ggf",
+  monatsgehalt: 6000_00,
+  krankenversicherung: "gesetzlich",
+  zusatzbeitrag: 290,
+  kinderlosenzuschlag: true,
+  statusfeststellung: "versicherungsfrei",
+  eintritt: "2024-01-01",
+};
+
+describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", () => {
+  let lohn: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const heute = "2026-12-20";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    lohn = await import("./index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate payslip_cancellations, payslips, payroll_runs, employees, journal_entries, journal_lines, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
+      values (1, 'Nordlicht Software GmbH', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR04', 'soll', 'gmbh')`;
+  });
+
+  type Zeile = { id: string; brutto: number; lohnsteuer: number; soli: number; kirchensteuer: number; auszahlung: number; hinweise: string[] };
+
+  async function entwurf(employeeId: string, month: number, zahltag = `2026-${String(month).padStart(2, "0")}-28`): Promise<Zeile> {
+    await lohn.abrechnen(actor, { year: 2026, month, zahltag });
+    return offen(employeeId, month);
+  }
+
+  async function offen(employeeId: string, month: number): Promise<Zeile> {
+    const [p] = await sql<Zeile[]>`select * from payslips where employee_id = ${employeeId} and month = ${month} and locked_at is null`;
+    if (!p) throw new Error(`Kein Entwurf im Monat ${month}`);
+    return p;
+  }
+
+  const buchung = (payslipId: string) =>
+    sql`select l.account, l.debit::int, l.credit::int from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_id = ${payslipId} order by l.account, l.debit`.values();
+
+  const tantieme = { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 20_000_00 } as const;
+
+  it("Tantieme: Vorschlag für den Jahresarbeitslohn, Festschreiben, Buchung und Lohnkonto", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const p = await entwurf(id, 5);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, einmalzahlung: tantieme });
+    const mit = await offen(id, 5);
+    // Laufend 1.289,33 + 116,03 €; auf 20.000 € bei 72.000 € Jahresarbeitslohn 8.322,00 + 457,71 + 748,98 € (sonstiger-bezug.test.ts)
+    expect(mit).toMatchObject({ brutto: 26_000_00, lohnsteuer: 1289_33 + 8322_00, soli: 457_71, kirchensteuer: 116_03 + 748_98 });
+    expect(mit.hinweise.join(" ")).toMatch(/72\.000,00.*Januar 2026, Februar 2026, März 2026, April 2026/);
+
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect(await buchung(p.id)).toEqual([
+      ["3720", 0, mit.auszahlung],
+      ["3730", 0, 26_000_00 - mit.auszahlung],
+      ["6024", 6000_00, 0],
+      ["6026", 20_000_00, 0],
+    ]);
+    const konto = await lohn.lohnkontoDesJahres(id, 2026);
+    expect(konto!.konto.zeilen[0]).toMatchObject({ brutto: 26_000_00, sonstigeBezuege: 20_000_00 });
+
+    // Eine spätere Einmalzahlung rechnet die frühere mit ein (§ 39b Abs. 3 EStG)
+    const august = await entwurf(id, 8);
+    await lohn.entwurfNeuBerechnen(actor, { id: august.id, einmalzahlung: { art: "sonstige", bezeichnung: "Prämie", betrag: 1000_00 } });
+    expect((await offen(id, 8)).hinweise.join(" ")).toContain("92.000,00");
+  });
+
+  it("schreibt einen Vorschlag nicht fest, den eine andere Abrechnung überholt hat; ein eigener Wert bleibt", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const april = await entwurf(id, 4);
+    const mai = await entwurf(id, 5);
+    await lohn.entwurfNeuBerechnen(actor, { id: mai.id, einmalzahlung: tantieme });
+    await lohn.entwurfNeuBerechnen(actor, { id: april.id, entgelt: 3000_00 });
+    await expect(lohn.festschreiben(actor, { id: mai.id }, heute)).rejects.toThrow(/anderen Abrechnungen des Jahres/);
+    await lohn.entwurfNeuBerechnen(actor, { id: mai.id, einmalzahlung: { ...tantieme, jahresarbeitslohn: 72_000_00 } });
+    await lohn.festschreiben(actor, { id: mai.id }, heute);
+  });
+
+  it("anderes Entgelt und Einmalzahlung zusammen bleiben beim Festschreiben getrennt", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const p = await entwurf(id, 5);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, entgelt: 7000_00, einmalzahlung: tantieme });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect((await buchung(p.id)).slice(2)).toEqual([
+      ["6024", 7000_00, 0],
+      ["6026", 20_000_00, 0],
+    ]);
+  });
+
+  it("Storno: der neue Entwurf behält die Einmalzahlung", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const p = await entwurf(id, 5);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, einmalzahlung: tantieme });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    expect((await lohn.stornieren(actor, { id: p.id }, heute)).meldung).toBeNull();
+    expect((await offen(id, 5)).brutto).toBe(26_000_00);
+    expect((await buchung(p.id)).filter(([konto]) => konto === "6026")).toEqual([
+      ["6026", 0, 20_000_00],
+      ["6026", 20_000_00, 0],
+    ]);
+  });
+
+  it("weist eine Einmalzahlung mit Zahltag im Folgejahr ab, auch wenn sich der Zahltag erst danach ändert", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const p = await entwurf(id, 12);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, einmalzahlung: tantieme });
+    await lohn.abrechnen(actor, { year: 2026, month: 12, zahltag: "2027-01-05" });
+    await expect(lohn.festschreiben(actor, { id: p.id }, heute)).rejects.toThrow(/in dem sie gezahlt wird/);
+  });
+});
