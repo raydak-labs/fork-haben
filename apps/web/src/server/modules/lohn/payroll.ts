@@ -9,7 +9,7 @@ import {
   monatsname,
   inCents,
 } from "@haben/core";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -23,6 +23,7 @@ import {
   einmalzahlungSchema,
   leistungSchema,
   type Lohnmonat,
+  mitUebernommenen,
   uebernommeneLeistungen,
   type Zusatz,
 } from "./bezuege.ts";
@@ -38,12 +39,6 @@ import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
  */
 
 export type Payslip = typeof schema.payslips.$inferSelect;
-
-/** Für Auswertungen zählen frühere Abrechnungen der Stufe C erst ab der Festschreibung. */
-export function ohneAlteEntwuerfe() {
-  const p = schema.payslips;
-  return or(isNotNull(p.lockedAt), ne(p.stufe, "C"));
-}
 
 const monthSchema = z.object({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) });
 
@@ -279,12 +274,14 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
     for (const e of employees) {
       const { aktiv, offenStorniert } = stand(payslips.filter((p) => p.employeeId === e.id));
       if (aktiv) continue;
-      const r = berechne(e, year, month, land, { zahltag, leistungen: await uebernommeneLeistungen(tx, e.id, year, month) });
+      const uebernommen = await uebernommeneLeistungen(tx, e.id, year, month);
+      const { ergebnis: r, hinweise } = mitUebernommenen(uebernommen, (leistungen) => berechne(e, year, month, land, { zahltag, leistungen }));
       if (!r.ok) {
         fehler.push({ name: `${e.vorname} ${e.nachname}`, meldung: r.meldung });
         continue;
       }
-      await tx.insert(schema.payslips).values({ runId, employeeId: e.id, year, month, zahltag, replacesId: offenStorniert?.id ?? null, ...werte(r) });
+      const spalten = werte({ ...r, hinweise: [...r.hinweise, ...hinweise] });
+      await tx.insert(schema.payslips).values({ runId, employeeId: e.id, year, month, zahltag, replacesId: offenStorniert?.id ?? null, ...spalten });
       angelegt += 1;
     }
     return { angelegt, fehler };

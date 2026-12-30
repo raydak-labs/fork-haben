@@ -65,7 +65,9 @@ describe("Bezüge im Formular", () => {
   it("liest den Essenszuschuss und stellt ihn wieder her", () => {
     const essen = { mahlzeiten: 15, zuschuss: 767, eigenanteil: 300 };
     const b = { bezeichnung: "Essenszuschuss", betrag: 11505, leistung: { art: "essen", essen } } as unknown as Bestandteil;
-    expect(leseBezuege(bezuegeWerte([b]))).toMatchObject({ bezuege: { leistungen: [{ art: "essen", ...essen }] } });
+    const werte = bezuegeWerte([b]);
+    expect(leseBezuege(werte)).toMatchObject({ bezuege: { leistungen: [{ art: "essen", ...essen }] } });
+    expect(leseBezuege({ ...werte, mahlzeiten: "" })).toMatchObject({ ok: true, bezuege: { leistungen: [] } });
   });
 
   it.each([

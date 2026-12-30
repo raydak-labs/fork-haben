@@ -80,6 +80,8 @@ Die Steuernummer ist die aus den Firmendaten; meldet das Finanzamt die Lohnsteue
 
 Enthält der Zeitraum pauschale Lohnsteuer (Kz 41), prüft und sendet Haben die Anmeldung noch nicht über ERiC. Die Seite zeigt dann immer die Ausfüllliste, auch mit eigener Hersteller-ID. Hat das Formular bei Kz 41 keine Felder für die Jahre, trägst du nur die Summe ein.
 
+Haben erfährt von der Abgabe nichts: Die Frist bleibt offen, und eine Berichtigung (Kz 10) kennzeichnest du selbst. Das gilt auch, wenn du die pauschale Lohnsteuer nach einem Storno entfernst und Haben die Anmeldung dann wieder zum Senden anbietet; sende sie nicht als erste Anmeldung, sondern gib sie berichtigt in Mein ELSTER ab.
+
 ## Ohne Hersteller-ID: Mein ELSTER
 
 Ohne eigene Hersteller-ID zeigt die Seite eine **Ausfüllliste**: jedes Feld mit Bezeichnung, Kennzahl und dem Wert so, wie du ihn in Mein ELSTER eintippst, aus denselben Daten, die Haben senden würde.

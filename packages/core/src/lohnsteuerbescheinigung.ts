@@ -193,6 +193,14 @@ export function lohnsteuerbescheinigung(e: LstbEingabe): LstbErgebnis {
   }
   const ausserhalb = abrechnungen.find((a) => a.monat < ersterMonat || a.monat > letzterMonat);
   if (ausserhalb) return { status: "nicht-unterstuetzt", meldung: `Die Abrechnung für ${MONATE[ausserhalb.monat - 1]} liegt außerhalb der Beschäftigung.` };
+  // Großbuchstabe S (§ 41b Abs. 1 Satz 2 Nr. 3 EStG): nötig, wenn der Jahresarbeitslohn früheren Arbeitslohn des Jahres bei
+  // anderen Arbeitgebern nicht enthält; in Steuerklasse VI gilt er nicht
+  if (e.eintritt > `${jahr}-01-01` && abrechnungen.some((a) => a.sonstigeBezuege > 0 && a.stammdaten.steuerklasse !== 6)) {
+    return {
+      status: "nicht-unterstuetzt",
+      meldung: `Eine Einmalzahlung bei Eintritt im Jahr ${jahr} bescheinigt Haben nicht: Ob der Großbuchstabe S nötig ist, hängt von früherem Arbeitslohn des Jahres ab, den Haben nicht kennt.`,
+    };
+  }
   if (e.entwuerfe.length > 0) return entwurfOffen(e.entwuerfe);
   if (e.heute <= bis) {
     return {

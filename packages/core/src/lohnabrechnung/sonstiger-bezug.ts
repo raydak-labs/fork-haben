@@ -54,7 +54,9 @@ export function voraussichtlicherJahresarbeitslohn(e: JahresarbeitslohnEingabe):
     if (monat === e.monat) return e.entgelt + e.sachbezugIm(monat);
     const a = abrechnungVon(monat);
     if (!a) return e.monatsgehalt + e.sachbezugIm(monat);
-    return laufendesEntgelt(a.bestandteile) + sachbezugKfzAus(a.bestandteile) + (monat < e.monat ? sonstigeBezuege(a.bestandteile) : 0);
+    // Pauschal besteuerter Lohn aus einem Minijob davor bleibt außer Ansatz (§ 40a Abs. 5, § 40 Abs. 3 Satz 3 EStG)
+    const steuerpflichtig = a.bestandteile.filter((b) => b.steuerpflichtig);
+    return laufendesEntgelt(steuerpflichtig) + sachbezugKfzAus(steuerpflichtig) + (monat < e.monat ? sonstigeBezuege(steuerpflichtig) : 0);
   };
   return {
     betrag: e.beschaeftigt.reduce((s, monat) => s + lohn(monat), 0),

@@ -20,7 +20,8 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { gebuchteAbrechnungen, lohnverbindlichkeitSaldo } from "./buchung.ts";
 import { turnusDesJahres } from "./anmeldung-turnus.ts";
 import { hasEmployees, payslipMitarbeiter } from "./employees.ts";
-import { berechne, ohneAlteEntwuerfe } from "./payroll.ts";
+import { mitUebernommenen, ohneAlteEntwuerfe } from "./bezuege.ts";
+import { berechne } from "./payroll.ts";
 
 /*
  * Lohn für die Liquiditätsvorschau (#1381): neutrale Daten ohne Namen, die `lohnPosten` und `lohnAbgabenPosten` in
@@ -129,7 +130,8 @@ function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnunge
   const vorher = abrechnungen
     .filter((a) => a.employeeId === e.id && a.mitarbeiter.lohn.art !== "beschaeftigt" && nummer(a.jahr, a.monat) < nummer(jahr, monat))
     .sort((a, b) => nummer(b.jahr, b.monat) - nummer(a.jahr, a.monat));
-  const r = land ? berechne(e, jahr, monat, land, { leistungen: wiederkehrendeLeistungen(vorher[0]?.bestandteile ?? []) }) : null;
+  const uebernommen = wiederkehrendeLeistungen(vorher[0]?.bestandteile ?? []);
+  const r = land ? mitUebernommenen(uebernommen, (leistungen) => berechne(e, jahr, monat, land, { leistungen })).ergebnis : null;
   if (r?.ok) {
     const lohnsteuer = r.lohnsteuer + r.soli + r.kirchensteuer + pauschal(r.bestandteile);
     return {

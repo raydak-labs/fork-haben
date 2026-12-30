@@ -151,6 +151,34 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     await expect(lohn.entwurfNeuBerechnen(actor, { id: september.id, leistungen: [erholung] })).rejects.toThrow(/schon 156,00 € abgerechnet/);
   });
 
+  it("Übernahme nach geänderten Stammdaten: was nicht mehr geht, fällt mit Hinweis weg, statt den Entwurf zu verhindern", async () => {
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
+    const p = await entwurf(id, 8);
+    const leistungen = [
+      { art: "internet", betrag: 50_00 },
+      { art: "gutschein", betrag: 40_00 },
+    ] as const;
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [...leistungen] });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    await lohn.saveEmployee(actor, id, GGF);
+    const september = await entwurf(id, 9);
+    const [zeile] = await sql`select bestandteile from payslips where id = ${september.id}`;
+    expect(zeile!.bestandteile.slice(1).map((b: { bezeichnung: string }) => b.bezeichnung)).toEqual(["Gutschein (Sachbezug)"]);
+    expect(september.hinweise.join(" ")).toMatch(/nicht übernommen: Internetzuschuss mit Kirchensteuerpflicht/);
+  });
+
+  it("Jahresarbeitslohn: ruhende Monate zählen nicht, ein Teilmonat steht im Hinweis", async () => {
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, austritt: "2026-11-15" });
+    await lohn.saveLohnVermerke(actor, id, [{ von: "2026-02", bis: "2026-03", grund: "ruhend" }]);
+    const p = await entwurf(id, 8);
+    await lohn.entwurfNeuBerechnen(actor, {
+      id: p.id,
+      einmalzahlung: { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 1000_00, jahresarbeitslohn: null },
+    });
+    // Januar bis November ohne Februar und März
+    expect((await offen(id, 8)).hinweise.join(" ")).toMatch(/54\.000,00.*Teilmonat .*November 2026/);
+  });
+
   it("Gutschein: steht nur im Lohnkonto, wird nicht gebucht und in den nächsten Monat übernommen", async () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
     const p = await entwurf(id, 8);

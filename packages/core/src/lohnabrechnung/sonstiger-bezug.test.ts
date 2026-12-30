@@ -143,6 +143,20 @@ describe("voraussichtlicher Jahresarbeitslohn (R 39b.6 LStR)", () => {
     expect(jahr(4)).toBe(72_000_00);
   });
 
+  it("zählt pauschal besteuerten Lohn aus einem Minijob davor nicht", () => {
+    const minijob = gehalt(556_00).map((b) => ({ ...b, steuerpflichtig: false, pauschalBesteuert: true }));
+    const abrechnungen = [1, 2, 3, 4, 5].map((monat) => ({ monat, bestandteile: minijob }));
+    const r = voraussichtlicherJahresarbeitslohn({
+      monat: 6,
+      entgelt: 6000_00,
+      monatsgehalt: 6000_00,
+      sachbezugIm: ohneSachbezug,
+      beschaeftigt: alle,
+      abrechnungen,
+    });
+    expect(r.betrag).toBe(7 * 6000_00);
+  });
+
   it("nennt vergangene Monate ohne Abrechnung und lässt Monate ohne Beschäftigung weg", () => {
     const r = voraussichtlicherJahresarbeitslohn({
       monat: 6,

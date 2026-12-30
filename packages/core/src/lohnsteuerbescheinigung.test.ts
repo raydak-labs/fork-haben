@@ -185,6 +185,16 @@ describe("lohnsteuerbescheinigung", () => {
     expect([w.von, w.bis]).toEqual(["2026-04-01", "2026-12-31"]);
   });
 
+  it("Eintritt im Jahr mit Einmalzahlung: Großbuchstabe S offen, deshalb keine Bescheinigung", () => {
+    const status = (steuerklasse: 1 | 6) => {
+      const s = { ...GGF, eintritt: "2026-04-01", steuerklasse };
+      const abrechnungen = monate(4, 12).map((m) => ({ ...abrechnung(s, m), sonstigeBezuege: m === 5 ? 20_000_00 : 0 }));
+      return lohnsteuerbescheinigung(eingabe(s, { abrechnungen }));
+    };
+    expect(status(1)).toMatchObject({ status: "nicht-unterstuetzt", meldung: expect.stringContaining("Großbuchstabe S") });
+    expect(status(6)).toMatchObject({ status: "bereit" });
+  });
+
   it("Merkmale je Änderung mit dem ersten Tag des Monats", () => {
     const ab = { ...GGF, steuerklasse: 3 as const, kinderfreibetraege: 1500, konfession: null };
     const w = bereit(eingabe(GGF, { abrechnungen: [...monate(1, 4).map((m) => abrechnung(GGF, m)), ...monate(5, 12).map((m) => abrechnung(ab, m))] }));
