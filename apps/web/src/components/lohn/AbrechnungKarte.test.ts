@@ -83,6 +83,7 @@ describe("Bezüge im Formular", () => {
       { sachbezugLohnwert: "3" },
       { sachbezugUmsatzsteuerwert: /Umsatzsteuer ein, etwa 240,00, ohne Umsatzsteuer 0,00\.$/ },
     ],
+    ["Fahrzeug ohne jeden Wert", { sachbezugLohnwert: "0", sachbezugUmsatzsteuerwert: "0" }, { sachbezugLohnwert: /einen Wert/ }],
     ["Fahrzeug", { sachbezugLohnwert: "x", sachbezugUmsatzsteuerwert: "0,00" }, { sachbezugLohnwert: /Lohnsteuer/ }],
   ])("%s nicht lesbar: die Meldung steht an genau diesen Feldern", (_, mehr, meldungen) => {
     const { fehler } = leseBezuege({ ...bezuegeWerte([EINMAL]), ...mehr });
@@ -115,10 +116,16 @@ describe("Bezüge im Formular", () => {
       mahlzeiten: "15",
       essenZuschuss: "7",
       sachbezugLohnwert: "3",
+      sachbezugUmsatzsteuerwert: "12",
       sachbezugBezeichnung: "E-Roller",
     };
     const kurz = Object.values(bezuegeKurz(voll)).map((text) => text.replace(/\u00a0/g, " "));
     expect(kurz).toEqual(["Tantieme 2025 20.000,00 €", "Internetzuschuss 40,00 €, Gutschein 50,00 €, Essenszuschuss 105,00 €", "E-Roller 3,00 €"]);
+  });
+
+  it("nennt einen Abschnitt unvollständig, solange er sich nicht lesen lässt", () => {
+    const w = { ...bezuegeWerte([]), einmalArt: "tantieme" as const, mahlzeiten: "1,5", essenZuschuss: "7", sachbezugLohnwert: "x" };
+    expect(bezuegeKurz(w)).toEqual({ einmalzahlung: "unvollständig", leistungen: "unvollständig", fahrzeug: "unvollständig" });
   });
 
   it("führt den Gutschein unter der Auszahlung, damit die Beträge darüber aufgehen", () => {

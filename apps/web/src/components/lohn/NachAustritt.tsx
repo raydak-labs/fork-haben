@@ -34,7 +34,7 @@ export function NachAustritt({ monat }: { monat: Monat }) {
     bezuege: { einmalzahlung },
     fehler,
   } = leseBezuege(w, true);
-  const submit = useSubmitCheck<keyof BezuegeFehler>(fehler);
+  const submit = useSubmitCheck<keyof BezuegeFehler>(fehler, { feldregeln: true });
   const person = ausgeschieden.find((e) => e.id === gewaehlt) ?? ausgeschieden[0];
 
   async function absenden(knopf: Element | null) {
