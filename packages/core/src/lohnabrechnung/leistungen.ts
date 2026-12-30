@@ -1,3 +1,4 @@
+import { lohnkirchensteuer } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
 import type { Bestandteil, Leistung, LeistungEingabe, LohnabrechnungEingabe, LohnabrechnungErgebnis } from "./typen.ts";
 
@@ -20,7 +21,9 @@ import type { Bestandteil, Leistung, LeistungEingabe, LohnabrechnungEingabe, Loh
  * ganze Betrag steuerpflichtig. Die Rechnung des Anbieters bucht der Beleg, die Abrechnung hält den Bezug nur für das
  * Lohnkonto fest (§ 4 Abs. 2 LStDV).
  * Auf die pauschale Lohnsteuer kommen 5,5 % Solidaritätszuschlag ohne Freigrenze, die nur den Abzug nach § 39b EStG und
- * die Einkommensteuer betrifft (§ 3 Abs. 3 bis 4a, § 4 SolZG). Bruchteile eines Cents fallen weg.
+ * die Einkommensteuer betrifft (§ 3 Abs. 3 bis 4a, § 4 SolZG). Kirchensteuer fällt nur für Mitglieder an, mit dem Satz des
+ * Landes (Nachweisverfahren, Erlasse vom 8.8.2016, https://datenbank.nwb.de/Dokument/631185/). Den ermäßigten Satz für alle
+ * Beschäftigten (vereinfachtes Verfahren, Kz 47) rechnet Haben nicht. Bruchteile eines Cents fallen weg.
  */
 
 type Fehler = Extract<LohnabrechnungErgebnis, { ok: false }>;
@@ -54,11 +57,17 @@ function pauschalVon(l: LeistungEingabe, jahr: number): Cents {
 const summe = (teile: readonly Bestandteil[], wert: (l: Leistung, b: Bestandteil) => Cents) =>
   teile.reduce((s, b) => s + (b.leistung ? wert(b.leistung, b) : 0), 0);
 
-/** Pauschale Lohnsteuer und Soli, die der Arbeitgeber für die Leistungen einer Abrechnung trägt (nicht im Minijob, `sv.pauschsteuer`) */
-export const pauschaleSteuer = (bestandteile: readonly Bestandteil[]): { lohnsteuer: Cents; soli: Cents } => ({
+/** Pauschale Steuern, die der Arbeitgeber für die Leistungen einer Abrechnung trägt (nicht im Minijob, `sv.pauschsteuer`) */
+export const pauschaleSteuer = (bestandteile: readonly Bestandteil[]): { lohnsteuer: Cents; soli: Cents; kirchensteuer: Cents } => ({
   lohnsteuer: summe(bestandteile, (l) => l.lohnsteuer),
   soli: summe(bestandteile, (l) => l.soli),
+  kirchensteuer: summe(bestandteile, (l) => l.kirchensteuer ?? 0),
 });
+
+export const pauschaleSteuerGesamt = (bestandteile: readonly Bestandteil[]): Cents => {
+  const { lohnsteuer, soli, kirchensteuer } = pauschaleSteuer(bestandteile);
+  return lohnsteuer + soli + kirchensteuer;
+};
 
 /** Leistung, die nach dem Netto zur Auszahlung hinzukommt; einen Gutschein bekommt der Beschäftigte vom Anbieter */
 export const istAusgezahlteLeistung = (b: Bestandteil): boolean => b.leistung !== undefined && b.leistung.art !== "gutschein";
@@ -140,9 +149,10 @@ function pruefe(e: LohnabrechnungEingabe, l: LeistungEingabe): Fehler | null {
 }
 
 /** Bestandteil der Abrechnung mit der pauschalen Steuer des Arbeitgebers */
-function bestandteil(l: LeistungEingabe, jahr: number): Bestandteil & { leistung: Leistung } {
+function bestandteil(l: LeistungEingabe, { jahr, stammdaten, bundesland }: LohnabrechnungEingabe): Bestandteil & { leistung: Leistung } {
   const pauschal = pauschalVon(l, jahr);
   const lohnsteuer = Math.floor((pauschal * 25) / 100);
+  const kirchensteuer = stammdaten.konfession ? lohnkirchensteuer(lohnsteuer, bundesland) : 0;
   return {
     bezeichnung: NAMEN[l.art],
     betrag: betragVon(l),
@@ -156,6 +166,7 @@ function bestandteil(l: LeistungEingabe, jahr: number): Bestandteil & { leistung
       pauschal,
       lohnsteuer,
       soli: Math.floor((lohnsteuer * 55) / 1000),
+      ...(kirchensteuer > 0 ? { kirchensteuer } : {}),
       ...(l.art === "essen" ? { essen: { mahlzeiten: l.mahlzeiten, zuschuss: l.zuschuss, eigenanteil: l.eigenanteil } } : {}),
     },
   };
@@ -166,13 +177,5 @@ export function rechneLeistungen(e: LohnabrechnungEingabe): Fehler | { bestandte
   if (new Set(leistungen.map((l) => l.art)).size !== leistungen.length) return fehler("ungueltig", "Jede Leistung gibt es in einer Abrechnung nur einmal.");
   const beanstandet = leistungen.map((l) => pruefe(e, l)).find((f) => f !== null);
   if (beanstandet) return beanstandet;
-  const bestandteile = leistungen.map((l) => bestandteil(l, e.jahr));
-  const pauschal = bestandteile.find((b) => b.leistung.pauschal > 0);
-  if (e.stammdaten.konfession && pauschal) {
-    return fehler(
-      "nicht-unterstuetzt",
-      `${pauschal.bezeichnung} mit Kirchensteuerpflicht ist nicht unterstützt: Die pauschale Kirchensteuer rechnet Haben nicht.`,
-    );
-  }
-  return { bestandteile };
+  return { bestandteile: leistungen.map((l) => bestandteil(l, e)) };
 }

@@ -7,7 +7,7 @@ import {
   istNachAustritt,
   laufendesEntgelt,
   parseEuro,
-  pauschaleSteuer,
+  pauschaleSteuerGesamt,
   sachbezugKfzAus,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
@@ -57,7 +57,6 @@ function Betraege({ p }: { p: Abrechnung }) {
   const sachbezug = sachbezugKfzAus(p.bestandteile);
   const einmalig = p.bestandteile.filter((b) => b.sonstigerBezug);
   const leistungen = p.bestandteile.filter((b) => b.leistung);
-  const pauschal = pauschaleSteuer(p.bestandteile);
   const zeilen: [string, number][] = [
     ["Brutto", p.brutto],
     ...einmalig.map((b): [string, number] => [`davon ${b.bezeichnung}`, b.betrag]),
@@ -69,7 +68,7 @@ function Betraege({ p }: { p: Abrechnung }) {
     ...leistungen.map((b): [string, number] => [`${b.bezeichnung}, ${versteuerung(b)}`, b.betrag]),
     ...(sachbezug > 0 ? ([["Sachbezug Dienstwagen (im Brutto enthalten, nicht ausgezahlt)", -sachbezug]] as [string, number][]) : []),
     ["Auszahlung", p.auszahlung],
-    ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber + pauschal.lohnsteuer + pauschal.soli],
+    ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber + pauschaleSteuerGesamt(p.bestandteile)],
   ];
   return (
     <ScrollTable className="report-table" aria-label="Beträge">

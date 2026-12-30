@@ -176,6 +176,23 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     await expect(lohn.entwurfNeuBerechnen(actor, { id: september.id, leistungen: [erholung] })).rejects.toThrow(/schon 156,00 € abgerechnet/);
   });
 
+  it("Internetzuschuss mit Kirchensteuerpflicht: die Firma trägt auch die Kirchensteuer, die Anmeldung nennt sie bei der Konfession", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    const p = await entwurf(id, 8);
+    await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [{ art: "internet", betrag: 50_00 }] });
+    await lohn.festschreiben(actor, { id: p.id }, heute);
+    // 12,50 € Lohnsteuer, darauf 0,68 € Soli und 9 % = 1,12 € Kirchensteuer
+    expect((await buchung(p.id)).slice(1)).toEqual([
+      ["3730", 0, 1289_33 + 116_03 + 14_30],
+      ["6024", 6000_00, 0],
+      ["6037", 14_30, 0],
+      ["6067", 50_00, 0],
+    ]);
+    const { kennzahlen } = await lohn.lstaOverview({ year: 2026, zeitraum: 8 }, heute);
+    expect(kennzahlen).toMatchObject({ kirche: { kz61: { lfdJahr: 116_03 + 1_12 } }, kz83: 1289_33 + 116_03 + 14_30 });
+    expect((await lohn.lohnkontoDesJahres(id, 2026))!.konto.zeilen[0]).toMatchObject({ kirchensteuer: 116_03, pauschsteuer: 14_30 });
+  });
+
   it("Übernahme nach geänderten Stammdaten: was nicht mehr geht, fällt mit Hinweis weg, statt den Entwurf zu verhindern", async () => {
     const id = await lohn.saveEmployee(actor, null, { ...GGF, konfession: null });
     const p = await entwurf(id, 8);
@@ -185,12 +202,11 @@ describe.skipIf(!testDatabaseUrl)("Bezüge neben dem Monatsgehalt (Postgres)", (
     ] as const;
     await lohn.entwurfNeuBerechnen(actor, { id: p.id, leistungen: [...leistungen] });
     await lohn.festschreiben(actor, { id: p.id }, heute);
-    await lohn.saveEmployee(actor, id, GGF);
+    await lohn.saveEmployee(actor, id, { ...GGF, art: "minijob", monatsgehalt: 500_00 });
     const september = await entwurf(id, 9);
     const [zeile] = await sql`select bestandteile from payslips where id = ${september.id}`;
-    expect(zeile!.bestandteile.slice(1).map((b: { bezeichnung: string }) => b.bezeichnung)).toEqual(["Gutschein (Sachbezug)"]);
-    expect(september.hinweise.join(" ")).toMatch(/nicht übernommen: Internetzuschuss mit Kirchensteuerpflicht/);
-    await lohn.festschreiben(actor, { id: september.id }, heute);
+    expect(zeile!.bestandteile.slice(1).map((b: { bezeichnung: string }) => b.bezeichnung)).toEqual([]);
+    expect(september.hinweise.join(" ")).toMatch(/nicht übernommen: Internetzuschuss ist nur für Gesellschafter-Geschäftsführer/);
   });
 
   it("Jahresarbeitslohn: ruhende Monate zählen nicht, ein Teilmonat steht im Hinweis", async () => {

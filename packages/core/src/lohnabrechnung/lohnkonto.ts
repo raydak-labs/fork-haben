@@ -15,7 +15,7 @@ import { type Cents, toCsv } from "../money.ts";
  * - Abs. 2 Nr. 4: steuerfreie Bezüge: Gutscheine und der Teil des Essenszuschusses, der
  *   den Sachbezugswert übersteigt.
  * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG im Minijob, § 40 Abs. 2 EStG für Leistungen neben dem
- *   Gehalt) und die Pauschsteuer, für Leistungen mit Soli.
+ *   Gehalt) und die Pauschsteuer, für Leistungen mit Soli und Kirchensteuer.
  * Freibeträge aus den ELStAM (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der
  * Großbuchstabe U (Abs. 2 Nr. 2) kommen in den Fällen, die Haben abrechnet, nicht vor. Einen Eintrag zum
  * Altersentlastungsbetrag (§ 24a EStG) verlangt § 4 LStDV nicht.

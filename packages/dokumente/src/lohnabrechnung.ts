@@ -170,6 +170,7 @@ function arbeitgeberZeilen(d: LohnabrechnungDocument) {
     row("Pauschsteuer (§ 40a Abs. 2 EStG)", formatEuro(sv.pauschsteuer)),
     row("Pauschale Lohnsteuer (§ 40 Abs. 2 EStG)", formatEuro(pauschal.lohnsteuer)),
     row("Solidaritätszuschlag darauf", formatEuro(pauschal.soli)),
+    row("Kirchensteuer darauf", formatEuro(pauschal.kirchensteuer)),
   ];
   return zeilen.filter((z) => z.value !== formatEuro(0));
 }

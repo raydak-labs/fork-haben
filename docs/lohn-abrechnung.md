@@ -51,7 +51,9 @@ Ist die Anstellung eines Gesellschafter-Geschäftsführers beendet, erfasst **Mo
 
 ### Leistungen neben dem Gehalt
 
-Für einen Gesellschafter-Geschäftsführer ohne Kirchensteuerpflicht trägst du im Entwurf Leistungen ein, deren Lohnsteuer die Firma mit 25 % pauschal übernimmt (§ 40 Abs. 2 EStG). Dazu kommen 5,5 % Solidaritätszuschlag auf die pauschale Lohnsteuer.
+Für einen Gesellschafter-Geschäftsführer trägst du im Entwurf Leistungen ein, deren Lohnsteuer die Firma mit 25 % pauschal übernimmt (§ 40 Abs. 2 EStG). Dazu kommen 5,5 % Solidaritätszuschlag auf die pauschale Lohnsteuer.
+
+Mit Kirchensteuerpflicht trägt die Firma auch Kirchensteuer auf die pauschale Lohnsteuer, mit dem Satz des Landes (8 oder 9 %). Ohne Kirchensteuermerkmal fällt keine an. Das ist das Nachweisverfahren aus den [Erlassen der Länder vom 8.8.2016](https://datenbank.nwb.de/Dokument/631185/); als Nachweis genügen die abgerufenen ELStAM. Das vereinfachte Verfahren mit einem ermäßigten Satz für alle Beschäftigten (Kz 47) rechnet Haben nicht. Ein Lohnbüro, das so abrechnet, meldet deshalb auch für Beschäftigte ohne Konfession Kirchensteuer.
 
 | Leistung | Höchstens | Was du brauchst |
 | --- | --- | --- |
@@ -69,7 +71,7 @@ Auch den steuerfreien **Gutschein** trägst du hier ein: höchstens 50 € im Ka
 - Die Grenze von 15 Mahlzeiten gilt ohne einzelne Nachweise nur, wenn du im Jahresdurchschnitt höchstens drei Arbeitstage im Monat auswärts tätig bist (R 8.1 Abs. 7 Nr. 4 LStR).
 - Die pauschale Lohnsteuer steht in der [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#was-in-die-anmeldung-geht) in Kz 41.
 
-Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss oder Gutschein über 50 € und die pauschale Kirchensteuer sind nicht unterstützt.
+Die höheren Beträge der Erholungsbeihilfe für Ehegatten und Kinder, ein Internetzuschuss oder Gutschein über 50 € und das vereinfachte Verfahren bei der Kirchensteuer sind nicht unterstützt.
 
 ## Prüfen und festschreiben
 
@@ -119,7 +121,7 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer (bei Leistungen einschließlich Soli), steuerfreie Bezüge und die Beiträge zur Sozialversicherung;
+- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, davon sonstige Bezüge, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer (bei Leistungen einschließlich Soli und Kirchensteuer), steuerfreie Bezüge und die Beiträge zur Sozialversicherung;
 - den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
