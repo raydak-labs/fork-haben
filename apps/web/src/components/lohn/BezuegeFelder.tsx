@@ -146,7 +146,7 @@ export function FahrzeugFelder(felder: FelderProps) {
         {...felder}
         feld="sachbezugLohnwert"
         label="Fahrzeug, Wert im Monat für die Lohnsteuer"
-        hint="Etwa für ein Elektroauto oder Dienstrad. Er erhöht Brutto und Lohnsteuer, ausgezahlt wird er nicht"
+        hint="Etwa für ein Elektroauto oder Dienstrad. Er erhöht Brutto und Lohnsteuer, ausgezahlt wird er nicht. Lohnsteuerfrei: 0,00"
       />
       {w.sachbezugLohnwert.trim() && (
         <>

@@ -107,6 +107,7 @@ export function leseBezuege(w: BezuegeWerte, nachAustritt = false): { bezuege: B
   const fahrzeug = Boolean(w.sachbezugLohnwert.trim());
   const lohnwert = betrag(w.sachbezugLohnwert, "den Wert des Fahrzeugs für die Lohnsteuer", { beispiel: 120_00, null: true });
   const umsatzsteuerwert = betrag(w.sachbezugUmsatzsteuerwert, "den Wert des Fahrzeugs für die Umsatzsteuer", { pflicht: true, beispiel: 240_00, null: true });
+  const ohneWert = fahrzeug && !lohnwert.fehler && !umsatzsteuerwert.fehler && lohnwert.wert + umsatzsteuerwert.wert === 0;
   const leistungen: Leistungen = [
     ...(internet.wert ? [{ art: "internet" as const, betrag: internet.wert }] : []),
     ...(gutschein.wert ? [{ art: "gutschein" as const, betrag: gutschein.wert }] : []),
@@ -133,26 +134,35 @@ export function leseBezuege(w: BezuegeWerte, nachAustritt = false): { bezuege: B
       mahlzeiten: !essen || /^[1-9]\d?$/.test(w.mahlzeiten.trim()) ? null : "Trag die Zahl der bezuschussten Mahlzeiten ein, etwa 15.",
       essenZuschuss: essen ? zuschuss.fehler : null,
       essenEigenanteil: essen ? eigenanteil.fehler : null,
-      sachbezugLohnwert: lohnwert.fehler,
+      sachbezugLohnwert: ohneWert ? "Trag für das Fahrzeug einen Wert ein oder leer das Feld." : lohnwert.fehler,
       sachbezugUmsatzsteuerwert: fahrzeug ? umsatzsteuerwert.fehler && `${umsatzsteuerwert.fehler.slice(0, -1)}, ohne Umsatzsteuer 0,00.` : null,
     },
   };
 }
 
+export type Abschnitt = "einmalzahlung" | "leistungen" | "fahrzeug";
+
+export const ABSCHNITT_FELDER: Record<Abschnitt, readonly (keyof BezuegeFehler)[]> = {
+  einmalzahlung: ["einmalBetrag", "jahresarbeitslohn"],
+  leistungen: ["internet", "gutschein", "erholung", "mahlzeiten", "essenZuschuss", "essenEigenanteil"],
+  fahrzeug: ["sachbezugLohnwert", "sachbezugUmsatzsteuerwert"],
+};
+
+const LEISTUNG_KURZ = { internet: "Internetzuschuss", gutschein: "Gutschein", erholung: "Erholungsbeihilfe" } as const;
+
 /** Was je Abschnitt eingetragen ist, für die Zeile zum Aufklappen */
-export function bezuegeKurz(w: BezuegeWerte): Record<"einmalzahlung" | "leistungen" | "fahrzeug", string> {
-  const { bezuege } = leseBezuege(w);
+export function bezuegeKurz(w: BezuegeWerte): Record<Abschnitt, string> {
+  const { bezuege, fehler } = leseBezuege(w);
   const { einmalzahlung, leistungen = [] } = bezuege;
   const texte = leistungen.flatMap((l) => {
     if (l.art === "sachbezug") return [];
     return l.art === "essen" ? [`Essenszuschuss ${formatEuro(l.mahlzeiten * l.zuschuss)}`] : [`${LEISTUNG_KURZ[l.art]} ${formatEuro(l.betrag)}`];
   });
   const fahrzeug = leistungen.find((l) => l.art === "sachbezug");
+  const lesbar = (abschnitt: Abschnitt, text: string) => (ABSCHNITT_FELDER[abschnitt].some((feld) => fehler[feld] !== null) ? "unvollständig" : text);
   return {
-    einmalzahlung: einmalzahlung ? `${einmalzahlung.bezeichnung} ${formatEuro(einmalzahlung.betrag)}` : "keine",
-    leistungen: texte.join(", ") || "keine",
-    fahrzeug: fahrzeug ? `${fahrzeug.bezeichnung} ${formatEuro(fahrzeug.lohnwert)}` : "keins",
+    einmalzahlung: lesbar("einmalzahlung", einmalzahlung ? `${einmalzahlung.bezeichnung} ${formatEuro(einmalzahlung.betrag)}` : "keine"),
+    leistungen: lesbar("leistungen", texte.join(", ") || "keine"),
+    fahrzeug: lesbar("fahrzeug", fahrzeug ? `${fahrzeug.bezeichnung} ${formatEuro(fahrzeug.lohnwert)}` : "keins"),
   };
 }
-
-const LEISTUNG_KURZ = { internet: "Internetzuschuss", gutschein: "Gutschein", erholung: "Erholungsbeihilfe" } as const;

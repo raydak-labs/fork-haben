@@ -11,20 +11,12 @@ import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { type Abrechnung, abrechnungFakten } from "./abrechnung-fakten.ts";
-import { type BezuegeFehler, bezuegeKurz, bezuegeWerte, leseBezuege } from "./bezuege-werte.ts";
+import { ABSCHNITT_FELDER, type Abschnitt, bezuegeKurz, bezuegeWerte, leseBezuege } from "./bezuege-werte.ts";
 import { EinmalzahlungFelder, FahrzeugFelder, LeistungFelder } from "./BezuegeFelder.tsx";
 
 /* Einen Entwurf neu rechnen, löschen oder festschreiben */
 
 type Aktion = ReturnType<typeof useAction>;
-type Abschnitt = "einmalzahlung" | "leistungen" | "fahrzeug";
-
-const FELDER: Record<Abschnitt, readonly (keyof BezuegeFehler)[]> = {
-  einmalzahlung: ["einmalBetrag", "jahresarbeitslohn"],
-  leistungen: ["internet", "gutschein", "erholung", "mahlzeiten", "essenZuschuss", "essenEigenanteil"],
-  fahrzeug: ["sachbezugLohnwert", "sachbezugUmsatzsteuerwert"],
-};
-
 /** Angaben im Formular, ihre Fehler und ob sie vom gerechneten Entwurf abweichen */
 function useEntwurfAngaben(p: Abrechnung) {
   const laufend = laufendesEntgelt(p.bestandteile);
@@ -51,7 +43,7 @@ function useEntwurfAngaben(p: Abrechnung) {
     form: submit.form,
     check() {
       setOffen((alt) => {
-        const mitFehler = (a: Abschnitt) => FELDER[a].some((feld) => fehler[feld] !== null);
+        const mitFehler = (a: Abschnitt) => ABSCHNITT_FELDER[a].some((feld) => fehler[feld] !== null);
         return {
           einmalzahlung: alt.einmalzahlung || mitFehler("einmalzahlung"),
           leistungen: alt.leistungen || mitFehler("leistungen"),

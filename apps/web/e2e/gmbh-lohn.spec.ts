@@ -421,6 +421,12 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await expect(danach.getByLabel("Voraussichtlicher Jahresarbeitslohn")).toBeFocused();
   expect(await axe(), "/lohn mit Einmalzahlung nach dem Austritt").toEqual([]);
   await danach.getByLabel("Voraussichtlicher Jahresarbeitslohn").fill("72.000,00");
+  const zahltag = danach.getByRole("textbox", { name: "Zahltag" });
+  const vorschlag = await zahltag.inputValue();
+  await zahltag.fill("");
+  await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
+  await expect(zahltag).toBeFocused();
+  await zahltag.fill(vorschlag);
   await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
   await expect(page.getByText("Entwurf für Max Kurzzeit angelegt. Prüf ihn oben und schreib ihn fest.")).toBeFocused();
   const zahlung = page.getByRole("region", { name: "Max Kurzzeit" }).getByRole("region", { name: /^1\. Abrechnung Stufe A/ });
