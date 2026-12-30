@@ -5,6 +5,7 @@ import {
   einmalzahlungAus,
   formatEuro,
   inCents,
+  type Leistung,
   type LeistungEingabe,
   leistungVon,
   type LohnabrechnungEingabe,
@@ -37,6 +38,12 @@ export const einmalzahlungSchema = z.object({
 export const leistungSchema = z.discriminatedUnion("art", [
   z.object({ art: z.literal("internet"), betrag: cent }),
   z.object({ art: z.literal("erholung"), betrag: cent }),
+  z.object({
+    art: z.literal("essen"),
+    mahlzeiten: z.number().int().min(1).max(31),
+    zuschuss: cent,
+    eigenanteil: inCents(z.number().int().min(0).max(1_000_00)).default(0),
+  }),
 ]);
 
 type LeistungEintrag = z.output<typeof leistungSchema>;
@@ -46,12 +53,18 @@ export interface Bezuege {
   leistungen: LeistungEintrag[];
 }
 
+function eintragAus({ art, essen }: Leistung, betrag: number): LeistungEintrag {
+  if (art !== "essen") return { art, betrag };
+  if (!essen) throw new Error("Essenszuschuss ohne Mahlzeiten");
+  return { art, ...essen };
+}
+
 /** Die Bezüge einer gespeicherten Abrechnung, wie sie eingetragen wurden */
 export function bezuegeAus(bestandteile: readonly Bestandteil[]): Bezuege {
   const e = einmalzahlungAus(bestandteile);
   return {
     einmalzahlung: e ? { art: e.art, bezeichnung: e.bezeichnung, betrag: e.betrag, jahresarbeitslohn: e.geschaetzt ? null : e.jahresarbeitslohn } : null,
-    leistungen: bestandteile.flatMap((b): LeistungEintrag[] => (b.leistung ? [{ art: b.leistung.art, betrag: b.betrag }] : [])),
+    leistungen: bestandteile.flatMap((b) => (b.leistung ? [eintragAus(b.leistung, b.betrag)] : [])),
   };
 }
 

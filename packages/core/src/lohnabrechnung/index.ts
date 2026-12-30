@@ -13,6 +13,7 @@ export type {
   Einmalzahlung,
   EinmalzahlungArt,
   Konfession,
+  Leistung,
   LeistungArt,
   LeistungEingabe,
   Lohnabrechnung,
@@ -28,10 +29,12 @@ export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type Lohnk
 export {
   ausgezahlteLeistungen,
   ERHOLUNG_HOECHSTENS,
+  ESSEN_MAHLZEITEN,
   INTERNET_HOECHSTENS,
   leistungVon,
   pauschaleSteuer,
   pauschalBesteuerteLeistungen,
+  steuerfreieLeistungen,
   wiederkehrendeLeistungen,
 } from "./leistungen.ts";
 

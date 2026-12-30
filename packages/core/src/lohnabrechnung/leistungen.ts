@@ -10,6 +10,11 @@ import type { Bestandteil, Leistung, LeistungEingabe, LohnabrechnungEingabe, Loh
  *   nicht prüft.
  * - Nr. 3: Erholungsbeihilfe, im Kalenderjahr höchstens 156 € für den Beschäftigten. Die Beträge für Ehegatten und Kinder
  *   rechnet Haben nicht.
+ * - Nr. 1: Zuschuss zu arbeitstäglichen Mahlzeiten (Essensmarken, digitale Essenszuschüsse). Er zählt nicht mit seinem
+ *   Betrag, sondern mit dem Sachbezugswert abzüglich dessen, was der Beschäftigte selbst zahlt; der Rest ist steuerfrei
+ *   (R 8.1 Abs. 7 Nr. 4, R 40.2 Abs. 1 Nr. 1 LStR). Voraussetzung sind höchstens 3,10 € über dem Sachbezugswert und eine
+ *   Mahlzeit je Arbeitstag. Bis 15 Zuschüsse im Monat muss der Arbeitgeber Abwesenheiten nicht einzeln feststellen; mehr
+ *   rechnet Haben nicht.
  * Auf die pauschale Lohnsteuer kommen 5,5 % Solidaritätszuschlag ohne Freigrenze, die nur den Abzug nach § 39b EStG und
  * die Einkommensteuer betrifft (§ 3 Abs. 3 bis 4a, § 4 SolZG). Bruchteile eines Cents fallen weg.
  */
@@ -20,7 +25,25 @@ const fehler = (grund: Fehler["grund"], meldung: string): Fehler => ({ ok: false
 export const INTERNET_HOECHSTENS: Cents = 50_00;
 export const ERHOLUNG_HOECHSTENS: Cents = 156_00;
 
-const NAMEN = { internet: "Internetzuschuss", erholung: "Erholungsbeihilfe" } as const;
+/**
+ * Sachbezugswert eines Mittag- oder Abendessens je Kalenderjahr (§ 2 Abs. 1, 6 SvEV): 2026
+ * https://www.haufe.de/id/beitrag/zuschuesse-34-essenszuschuss-HI2806936.html, 2025 aus der dort genannten Grenze von
+ * 7,50 € abzüglich 3,10 €, 2027
+ * https://www.steuerschroeder.de/blog/sachbezugswerte-2027-fuer-mahlzeiten-und-dienstreisen/
+ */
+const SACHBEZUGSWERT_ESSEN: Readonly<Record<number, Cents>> = { 2025: 4_40, 2026: 4_57, 2027: 4_70 };
+const ESSEN_UEBER_SACHBEZUGSWERT: Cents = 3_10;
+export const ESSEN_MAHLZEITEN = 15;
+
+const NAMEN = { internet: "Internetzuschuss", erholung: "Erholungsbeihilfe", essen: "Essenszuschuss" } as const;
+
+const betragVon = (l: LeistungEingabe): Cents => (l.art === "essen" ? l.mahlzeiten * l.zuschuss : l.betrag);
+
+/** Bemessungsgrundlage der pauschalen Lohnsteuer; je Mahlzeit nie mehr als der Zuschuss */
+function pauschalVon(l: LeistungEingabe, jahr: number): Cents {
+  if (l.art !== "essen") return l.betrag;
+  return l.mahlzeiten * Math.min(l.zuschuss, Math.max(0, SACHBEZUGSWERT_ESSEN[jahr]! - l.eigenanteil));
+}
 
 const summe = (teile: readonly Bestandteil[], wert: (l: Leistung, b: Bestandteil) => Cents) =>
   teile.reduce((s, b) => s + (b.leistung ? wert(b.leistung, b) : 0), 0);
@@ -37,6 +60,9 @@ export const ausgezahlteLeistungen = (bestandteile: readonly Bestandteil[]): Cen
 /** Bezüge, die mit § 40 Abs. 2 EStG pauschal besteuert sind */
 export const pauschalBesteuerteLeistungen = (bestandteile: readonly Bestandteil[]): Cents => summe(bestandteile, (l) => l.pauschal);
 
+/** Steuerfreier Teil der Leistungen */
+export const steuerfreieLeistungen = (bestandteile: readonly Bestandteil[]): Cents => summe(bestandteile, (l, b) => b.betrag - l.pauschal);
+
 export const leistungVon = (bestandteile: readonly Bestandteil[], art: Leistung["art"]): Cents =>
   bestandteile.filter((b) => b.leistung?.art === art).reduce((s, b) => s + b.betrag, 0);
 
@@ -48,13 +74,32 @@ export const wiederkehrendeLeistungen = (bestandteile: readonly Bestandteil[]): 
 
 const euro = (cents: Cents) => `${(cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
 
+function pruefeEssen(jahr: number, l: Extract<LeistungEingabe, { art: "essen" }>): Fehler | null {
+  const sachbezugswert = SACHBEZUGSWERT_ESSEN[jahr];
+  if (sachbezugswert === undefined) return fehler("nicht-hinterlegt", `Der Sachbezugswert für Mahlzeiten ${jahr} ist noch nicht hinterlegt.`);
+  if (![l.mahlzeiten, l.zuschuss].every((n) => Number.isSafeInteger(n) && n > 0) || !Number.isSafeInteger(l.eigenanteil) || l.eigenanteil < 0) {
+    return fehler("ungueltig", "Der Essenszuschuss braucht die Zahl der Mahlzeiten und den Zuschuss je Mahlzeit.");
+  }
+  if (l.mahlzeiten > ESSEN_MAHLZEITEN) {
+    return fehler(
+      "nicht-unterstuetzt",
+      `Mehr als ${ESSEN_MAHLZEITEN} Essenszuschüsse im Monat brauchen Nachweise über jeden Arbeitstag (R 8.1 Abs. 7 Nr. 4 LStR) und sind nicht unterstützt.`,
+    );
+  }
+  const hoechstens = sachbezugswert + ESSEN_UEBER_SACHBEZUGSWERT;
+  return l.zuschuss > hoechstens
+    ? fehler(
+        "nicht-unterstuetzt",
+        `Ein Essenszuschuss über ${euro(hoechstens)} je Mahlzeit ist ${jahr} voll steuerpflichtiger Arbeitslohn und nicht unterstützt.`,
+      )
+    : null;
+}
+
 function pruefe(e: LohnabrechnungEingabe, l: LeistungEingabe): Fehler | null {
   const name = NAMEN[l.art];
   if (e.stammdaten.art !== "ggf") return fehler("nicht-unterstuetzt", `${name} ist nur für Gesellschafter-Geschäftsführer unterstützt.`);
+  if (l.art === "essen") return pruefeEssen(e.jahr, l);
   if (!Number.isSafeInteger(l.betrag) || l.betrag <= 0) return fehler("ungueltig", `${name}: Der Betrag muss ein positiver Betrag in Cent sein.`);
-  if (e.stammdaten.konfession) {
-    return fehler("nicht-unterstuetzt", `${name} mit Kirchensteuerpflicht ist nicht unterstützt: Die pauschale Kirchensteuer rechnet Haben nicht.`);
-  }
   if (l.art === "internet") {
     return l.betrag > INTERNET_HOECHSTENS
       ? fehler(
@@ -79,17 +124,24 @@ function pruefe(e: LohnabrechnungEingabe, l: LeistungEingabe): Fehler | null {
 }
 
 /** Bestandteil der Abrechnung mit der pauschalen Steuer des Arbeitgebers */
-function bestandteil(l: LeistungEingabe): Bestandteil {
-  const lohnsteuer = Math.floor((l.betrag * 25) / 100);
+function bestandteil(l: LeistungEingabe, jahr: number): Bestandteil & { leistung: Leistung } {
+  const pauschal = pauschalVon(l, jahr);
+  const lohnsteuer = Math.floor((pauschal * 25) / 100);
   return {
     bezeichnung: NAMEN[l.art],
-    betrag: l.betrag,
+    betrag: betragVon(l),
     laufend: l.art !== "erholung",
     steuerpflichtig: false,
-    pauschalBesteuert: true,
+    pauschalBesteuert: pauschal > 0,
     svPflichtig: false,
     gesamtbrutto: false,
-    leistung: { art: l.art, pauschal: l.betrag, lohnsteuer, soli: Math.floor((lohnsteuer * 55) / 1000) },
+    leistung: {
+      art: l.art,
+      pauschal,
+      lohnsteuer,
+      soli: Math.floor((lohnsteuer * 55) / 1000),
+      ...(l.art === "essen" ? { essen: { mahlzeiten: l.mahlzeiten, zuschuss: l.zuschuss, eigenanteil: l.eigenanteil } } : {}),
+    },
   };
 }
 
@@ -97,5 +149,14 @@ export function rechneLeistungen(e: LohnabrechnungEingabe): Fehler | { bestandte
   const leistungen = e.leistungen ?? [];
   if (new Set(leistungen.map((l) => l.art)).size !== leistungen.length) return fehler("ungueltig", "Jede Leistung gibt es in einer Abrechnung nur einmal.");
   const beanstandet = leistungen.map((l) => pruefe(e, l)).find((f) => f !== null);
-  return beanstandet ?? { bestandteile: leistungen.map(bestandteil) };
+  if (beanstandet) return beanstandet;
+  const bestandteile = leistungen.map((l) => bestandteil(l, e.jahr));
+  const pauschal = bestandteile.find((b) => b.leistung.pauschal > 0);
+  if (e.stammdaten.konfession && pauschal) {
+    return fehler(
+      "nicht-unterstuetzt",
+      `${pauschal.bezeichnung} mit Kirchensteuerpflicht ist nicht unterstützt: Die pauschale Kirchensteuer rechnet Haben nicht.`,
+    );
+  }
+  return { bestandteile };
 }

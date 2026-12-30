@@ -99,7 +99,16 @@ export interface Einmalzahlung {
 export type LeistungEingabe =
   | { art: "internet"; betrag: Cents }
   /** `bisher`: im Kalenderjahr schon abgerechnet, für den Höchstbetrag */
-  | { art: "erholung"; betrag: Cents; bisher: Cents };
+  | { art: "erholung"; betrag: Cents; bisher: Cents }
+  | ({ art: "essen" } & Essenszuschuss);
+
+export interface Essenszuschuss {
+  mahlzeiten: number;
+  /** Zuschuss des Arbeitgebers je Mahlzeit */
+  zuschuss: Cents;
+  /** Was der Beschäftigte je Mahlzeit selbst zahlt */
+  eigenanteil: Cents;
+}
 
 export type LeistungArt = LeistungEingabe["art"];
 
@@ -137,6 +146,8 @@ export interface Leistung {
   pauschal: Cents;
   lohnsteuer: Cents;
   soli: Cents;
+  /** Nur am Essenszuschuss: woraus er berechnet ist */
+  essen?: Essenszuschuss;
 }
 
 /**

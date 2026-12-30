@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type LeistungEingabe, lohnabrechnung, type LohnabrechnungEingabe, type LohnStammdaten, pauschaleSteuer, wiederkehrendeLeistungen } from "./index.ts";
+import {
+  type LeistungEingabe,
+  lohnabrechnung,
+  type LohnabrechnungEingabe,
+  type LohnStammdaten,
+  pauschaleSteuer,
+  steuerfreieLeistungen,
+  wiederkehrendeLeistungen,
+} from "./index.ts";
 
 const GGF: LohnStammdaten = {
   art: "ggf",
@@ -51,6 +59,50 @@ describe("pauschal versteuerte Leistungen (§ 40 Abs. 2 EStG)", () => {
       ["Erholungsbeihilfe", false, { art: "erholung", pauschal: 156_00, lohnsteuer: 39_00, soli: 2_14 }],
     ]);
     expect(pauschaleSteuer(bestandteile)).toEqual({ lohnsteuer: 51_50, soli: 2_82 });
+  });
+
+  describe("Essenszuschuss (R 8.1 Abs. 7 Nr. 4 LStR)", () => {
+    const essen = (mehr: Partial<Extract<LeistungEingabe, { art: "essen" }>> = {}): LeistungEingabe => ({
+      art: "essen",
+      mahlzeiten: 15,
+      zuschuss: 7_67,
+      eigenanteil: 0,
+      ...mehr,
+    });
+
+    it.each([
+      ["Höchstbetrag 2026: versteuert ist der Sachbezugswert 4,57 €", essen(), 68_55],
+      ["Eigenanteil 3,00 €: versteuert sind 1,57 €", essen({ eigenanteil: 3_00 }), 23_55],
+      ["Eigenanteil ab dem Sachbezugswert: ganz steuerfrei", essen({ eigenanteil: 4_57 }), 0],
+      ["Zuschuss unter dem Sachbezugswert: höchstens der Zuschuss", essen({ zuschuss: 2_00 }), 30_00],
+    ])("%s", (_, l, pauschal) => {
+      const { bestandteile, auszahlung, netto } = rechne(eingabe([l]));
+      const betrag = bestandteile[1]!.betrag;
+      expect(auszahlung).toBe(netto + betrag);
+      expect(bestandteile[1]!.leistung).toMatchObject({ pauschal, lohnsteuer: Math.floor(pauschal / 4) });
+      expect(steuerfreieLeistungen(bestandteile)).toBe(betrag - pauschal);
+    });
+
+    it("rechnet das Beispiel mit 20 Mahlzeiten zu 1,70 € auf 15 Mahlzeiten: 25,50 € mal 25 % = 6,37 €", () => {
+      // https://www.steuerschroeder.de/blog/sachbezugswerte-2027-fuer-mahlzeiten-und-dienstreisen/ (dort 34,00 € und 8,50 €)
+      const { bestandteile } = rechne(eingabe([essen({ eigenanteil: 2_87 })]));
+      expect(bestandteile[1]!.leistung).toMatchObject({ pauschal: 25_50, lohnsteuer: 6_37, soli: 35 });
+    });
+
+    it("mit Kirchensteuerpflicht nur, wenn nichts pauschal zu versteuern ist", () => {
+      const ev = { stammdaten: { ...GGF, konfession: "ev" as const } };
+      expect(lohnabrechnung(eingabe([essen({ eigenanteil: 4_57 })], ev)).ok).toBe(true);
+      expect(lohnabrechnung(eingabe([essen()], ev))).toMatchObject({ ok: false, grund: "nicht-unterstuetzt" });
+    });
+
+    it.each([
+      ["über 7,67 € je Mahlzeit", essen({ zuschuss: 7_68 }), 2026, "nicht-unterstuetzt"],
+      ["2025 über 7,50 €", essen({ zuschuss: 7_51 }), 2025, "nicht-unterstuetzt"],
+      ["16 Mahlzeiten", essen({ mahlzeiten: 16 }), 2026, "nicht-unterstuetzt"],
+      ["ohne Mahlzeiten", essen({ mahlzeiten: 0 }), 2026, "ungueltig"],
+    ] as const)("%s: Fehlerwert statt Rechnung", (_, l, jahr, grund) => {
+      expect(lohnabrechnung(eingabe([l], { jahr, zahltag: `${jahr}-08-28` }))).toMatchObject({ ok: false, grund });
+    });
   });
 
   it("übernimmt nur monatliche Leistungen in den nächsten Monat", () => {
