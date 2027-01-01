@@ -6,6 +6,7 @@ import {
   lstaKey,
   lstaLabel,
   lstaZeitraumAm,
+  pauschaleSteuer,
   toElsterSteuernummer,
   type LstaAbrechnung,
   type LstaKennzahlen,
@@ -56,6 +57,7 @@ async function abrechnungenImBereich(start: string, end: string, q: Db | Tx) {
       soli: p.soli,
       kirchensteuer: p.kirchensteuer,
       pauschsteuer: p.pauschsteuer,
+      bestandteile: p.bestandteile,
     })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
@@ -71,6 +73,7 @@ const alsLsta = (a: Awaited<ReturnType<typeof abrechnungenImBereich>>[number]): 
   soli: a.soli,
   kirchensteuer: a.kirchensteuer,
   konfession: a.mitarbeiter.lohn.konfession,
+  pauschal: pauschaleSteuer(a.bestandteile),
 });
 
 const jahrUnterstuetzt = (jahr: number) => (LSTA_JAHRE as readonly number[]).includes(jahr);
@@ -169,6 +172,7 @@ export async function lstaOverview(zeitraum: LstaZeitraum, today: string, q: Db 
       soli: a.soli,
       kirchensteuer: a.kirchensteuer,
       pauschsteuer: a.pauschsteuer,
+      pauschal: pauschaleSteuer(a.bestandteile),
     })),
     kennzahlen,
     sent,

@@ -31,6 +31,7 @@ import {
  *
  * Pflicht laut Regeln: Kz 42 (oder 41/44), Kz 48, Kz 49, Kz 83 und Kz 86, auch mit 0; zu Kz 42, 49 und jeder Kirchensteuer
  * ungleich 0 die Aufteilung nach Vorjahr, laufendem Jahr und Folgejahr (Regeln LStA_Kz42_SummeOhneEinzelwert usw.).
+ * Pauschale Lohnsteuer (Kz 41) kennt nur die Summe, nicht negativ; 2026 steht sie vor Kz 42, ab 2027 dahinter.
  * Kirchensteuer mit 0 lässt Haben weg (Nullwert-Hinweise LStA_Kz61_Nullwertangabe_Hinweis usw.).
  */
 
@@ -67,6 +68,8 @@ function aufgeteilt(kz: string, teile: Jahresteile, pflicht: boolean): string[] 
   ];
 }
 
+const pauschal = (k: LstaKennzahlen): Cents => (k.kz41 ? summeJahresteile(k.kz41) : 0);
+
 function pruefen(input: Omit<LStAInput, "produktVersion" | "test">): void {
   checkSteuernummer13(input.steuernummer13);
   const { year } = input.zeitraum;
@@ -76,26 +79,27 @@ function pruefen(input: Omit<LStAInput, "produktVersion" | "test">): void {
   const k = input.kennzahlen;
   const kirche = summeJahresteile(k.kirche.kz61) + summeJahresteile(k.kirche.kz62) + summeJahresteile(k.kirche.kz63);
   // Summenregeln LStA_Kz48_Summenplausi und LStA_Kz83_Summenplausi
-  if (k.kz48 !== summeJahresteile(k.kz42) || k.kz83 !== k.kz48 + summeJahresteile(k.kz49) + kirche) {
+  if (k.kz48 !== summeJahresteile(k.kz42) + pauschal(k) || k.kz83 !== k.kz48 + summeJahresteile(k.kz49) + kirche) {
     throw new ElsterEingabeError("Die Summen der Lohnsteuer-Anmeldung (Kz 48, Kz 83) passen nicht zu den Einzelbeträgen.");
   }
+  if (pauschal(k) < 0) throw new ElsterEingabeError("Die pauschale Lohnsteuer (Kz 41) darf nicht negativ sein.");
   if (!Number.isInteger(k.kz86) || k.kz86 < 0 || k.kz86 > 9_999_999) throw new ElsterEingabeError(`Zahl der Arbeitnehmer ungültig: ${k.kz86}`);
   if (year >= 2027 && !/^\d{5}$/.test(input.herstellerId)) throw new ElsterEingabeError("Kz 09 ist ab 2027 nur die fünfstellige Hersteller-ID.");
 }
 
-/** Kz 48, Soli und Kirchensteuer in der Reihenfolge des Schemas (in beiden Jahren 48, 49, 61, 62, 63, 83) */
-function betraege(k: LstaKennzahlen): { lohnsteuer: string[]; rest: string[] } {
-  return {
-    lohnsteuer: aufgeteilt("Kz42", k.kz42, true),
-    rest: [
-      element("Kz48", betrag(k.kz48)),
-      ...aufgeteilt("Kz49", k.kz49, true),
-      ...aufgeteilt("Kz61", k.kirche.kz61, false),
-      ...aufgeteilt("Kz62", k.kirche.kz62, false),
-      ...aufgeteilt("Kz63", k.kirche.kz63, false),
-      element("Kz83", betrag(k.kz83)),
-    ],
-  };
+/** Beträge in der Reihenfolge des Schemas (nach Kz 41 und 42 in beiden Jahren 48, 49, 61, 62, 63, 83) */
+function betraege(k: LstaKennzahlen, year: number): string[] {
+  const kz41 = pauschal(k) !== 0 ? [element("Kz41", betrag(pauschal(k)))] : [];
+  const kz42 = aufgeteilt("Kz42", k.kz42, true);
+  return [
+    ...(year === 2026 ? [...kz41, ...kz42] : [...kz42, ...kz41]),
+    element("Kz48", betrag(k.kz48)),
+    ...aufgeteilt("Kz49", k.kz49, true),
+    ...aufgeteilt("Kz61", k.kirche.kz61, false),
+    ...aufgeteilt("Kz62", k.kirche.kz62, false),
+    ...aufgeteilt("Kz63", k.kirche.kz63, false),
+    element("Kz83", betrag(k.kz83)),
+  ];
 }
 
 /** Inhalt von /Elster/DatenTeil/Nutzdatenblock/Nutzdaten: das Element <Anmeldungssteuern>, zeilenweise */
@@ -103,7 +107,6 @@ export function lstaNutzdaten(input: Omit<LStAInput, "produktVersion" | "test">)
   pruefen(input);
   const { year } = input.zeitraum;
   const k = input.kennzahlen;
-  const { lohnsteuer, rest } = betraege(k);
   const kopf = [
     `<Anmeldungssteuern xmlns="http://finkonsens.de/elster/elsteranmeldung/lsta/v${year}" version="${year}">`,
     element("Erstellungsdatum", yyyymmdd(input.erstellungsdatum ?? new Date())),
@@ -119,8 +122,7 @@ export function lstaNutzdaten(input: Omit<LStAInput, "produktVersion" | "test">)
       element("Steuernummer", input.steuernummer13),
       element("Kz09", input.herstellerId),
       ...(input.berichtigt ? [element("Kz10", "1")] : []),
-      ...lohnsteuer,
-      ...rest,
+      ...betraege(k, year),
       element("Kz86", String(k.kz86)),
       `</Lohnsteueranmeldung>`,
       `</Steuerfall>`,
@@ -141,8 +143,7 @@ export function lstaNutzdaten(input: Omit<LStAInput, "produktVersion" | "test">)
     element("Kz86", String(k.kz86)),
     `</Lohnsteueranmeldung>`,
     `<LStSoliKi>`,
-    ...lohnsteuer,
-    ...rest,
+    ...betraege(k, year),
     `</LStSoliKi>`,
     `</Anmeldungssteuern>`,
   ];
@@ -176,6 +177,7 @@ export interface LstaAusfuellFeld {
 /** Bezeichnungen laut Jahresdokumentation LStA_2026, Blatt „Anmeldungssteuern - Texte“ */
 const BEZEICHNUNG: Record<string, string> = {
   Kz10: "Berichtigte Anmeldung",
+  Kz41: "Summe der pauschalen Lohnsteuer (ohne § 37b EStG)",
   Kz42: "Summe der einzubehaltenden Lohnsteuer",
   Kz48: "Verbleiben",
   Kz49: "Solidaritätszuschlag",

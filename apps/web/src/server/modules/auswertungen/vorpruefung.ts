@@ -22,6 +22,7 @@ import {
 import { formatDate } from "../../../lib/format.ts";
 import { today } from "../../today.ts";
 import { transitOffenAm } from "../buchhaltung/index.ts";
+import { entwuerfeMitUmsatzsteuer } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import {
   abgegebeneZeitraeume,
@@ -79,6 +80,14 @@ async function faelligeVorlagenHinweise(zeitraum: Zeitraum, heute: string): Prom
   ];
 }
 
+async function lohnentwuerfeHinweis(zeitraum: Zeitraum): Promise<PreflightIssue[]> {
+  const monate = await entwuerfeMitUmsatzsteuer(zeitraum);
+  if (!monate[0]) return [];
+  const n = monate.length;
+  const text = `${n} ${n === 1 ? "Lohnabrechnung" : "Lohnabrechnungen"} mit umsatzsteuerpflichtigem Sachbezug noch nicht festgeschrieben.`;
+  return [{ tone: "warn", text, link: "/lohn", buchungsmonat: monate[0] }];
+}
+
 interface Angaben {
   /** Wenn der Aufrufer ihn schon hat */
   abgleich?: Abgleich | undefined;
@@ -98,6 +107,7 @@ export async function vorpruefung(
     ...(await vertipptesJahrHinweis(meldung)),
     ...(await kontenZuKurz(zeitraum, heute)),
     ...(await faelligeVorlagenHinweise(zeitraum, heute)),
+    ...(figures.kleinunternehmer ? [] : await lohnentwuerfeHinweis(zeitraum)),
     ...(await preflight(period, figures, meldung)),
     ...abgleichIssues(abgleich ?? (await vatAbgleich(period)), meldung),
   ];

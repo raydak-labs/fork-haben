@@ -63,7 +63,7 @@ Was Haben nicht sicher kann, meldet es als „nicht unterstützt“ und rechnet 
 
 | Stufe | Beschäftigung | Was Haben rechnet |
 | --- | --- | --- |
-| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers; auf Wunsch mit [Dienstwagen](lohn-dienstwagen.md) als Sachbezug |
+| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer in den Steuerklassen I bis VI ohne Renten- und Arbeitslosenversicherung, auch auf eine [Einmalzahlung](lohn-abrechnung.md#einmalzahlung) wie die Tantieme, dazu [pauschal versteuerte Leistungen](lohn-abrechnung.md#leistungen-neben-dem-gehalt); freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers; auf Wunsch mit [Dienstwagen](lohn-dienstwagen.md) als Sachbezug und einem weiteren [Sachbezug](lohn-abrechnung.md#überlassenes-fahrzeug), dessen Wert du einträgst |
 | B | Minijob im gewerblichen Bereich mit Pauschsteuer | Der Arbeitgeber zahlt Pauschalen zur Kranken- und Rentenversicherung, 2 % Pauschsteuer und die Umlagen einschließlich Insolvenzgeldumlage. Ohne Befreiung gehen 3,6 % für die Rentenversicherung vom Lohn ab, bei weniger als 175 € kann der [Mindestbeitrag](https://www.minijob-zentrale.de/DE/die-minijobs/rentenversicherungspflicht/detailseite.html) den Eigenanteil erhöhen. Haben rundet wie der Minijob-Rechner der Minijob-Zentrale. |
 
 **Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](lohn-mitarbeiter.md#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
@@ -73,15 +73,16 @@ Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammda
 Nicht unterstützt sind:
 
 - Stundenlohn (Haben rechnet mit dem Monatsgehalt),
-- sonstige Bezüge (Einmalzahlungen, Abfindungen), andere Sachbezüge als der [Dienstwagen](lohn-dienstwagen.md) des Geschäftsführers, Betriebsrente,
-- Kurzarbeit, Pfändungen, Teilmonate (Eintritt oder Austritt im Monat), Mehrfachbeschäftigung,
-- Steuerklasse VI, das Faktorverfahren, Freibeträge aus den ELStAM,
+- Einmalzahlungen im Minijob, Abfindungen und andere Entschädigungen, Betriebsrente,
+- den Wert eines anderen Fahrzeugs als des [Dienstwagens](lohn-dienstwagen.md) mit Verbrennungsmotor ([du trägst ihn ein](lohn-abrechnung.md#überlassenes-fahrzeug)), andere steuerpflichtige Sachbezüge und Sachbezüge im Minijob,
+- Kurzarbeit, Pfändungen, Teilmonate (Eintritt oder Austritt im Monat), Mehrfachbeschäftigung in der Sozialversicherung,
+- das Faktorverfahren, Freibeträge aus den ELStAM,
 - ein Zuschuss zur privaten Krankenversicherung des Geschäftsführers,
 - Minijobs mit Lohnsteuer nach den ELStAM und im Privathaushalt.
 
 Kirchensteuer rechnet Haben für die Merkmale ev, rk, lt, rf und ak, mit 8 % in Baden-Württemberg und Bayern, sonst 9 %; maßgeblich ist das Bundesland in den [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 
-Hat der Geschäftsführer vor Beginn des Kalenderjahres das 64. Lebensjahr vollendet, zieht Haben bei der Lohnsteuer den [Altersentlastungsbetrag](https://www.gesetze-im-internet.de/estg/__24a.html) ab (§ 24a, § 39b Abs. 2 Satz 3 EStG). Dafür zählt das Geburtsdatum in den Stammdaten; wer am 1. Januar geboren ist, vollendet das Lebensjahr schon am Tag davor. Der Bruttoarbeitslohn in Abrechnung, Lohnkonto und Lohnsteuerbescheinigung bleibt ungekürzt; einen eigenen Posten für den Betrag zeigt die Abrechnung nicht. Für Minijobs mit Pauschsteuer gibt es den Betrag nicht.
+Hat der Geschäftsführer vor Beginn des Kalenderjahres das 64. Lebensjahr vollendet, zieht Haben bei der Lohnsteuer, auch auf eine Einmalzahlung, den [Altersentlastungsbetrag](https://www.gesetze-im-internet.de/estg/__24a.html) ab (§ 24a, § 39b Abs. 2 Satz 3 EStG). Dafür zählt das Geburtsdatum in den Stammdaten; wer am 1. Januar geboren ist, vollendet das Lebensjahr schon am Tag davor. Der Bruttoarbeitslohn in Abrechnung, Lohnkonto und Lohnsteuerbescheinigung bleibt ungekürzt; einen eigenen Posten für den Betrag zeigt die Abrechnung nicht. Für Minijobs mit Pauschsteuer und pauschal versteuerte Leistungen gibt es den Betrag nicht.
 
 Du kannst auch Monate aus **2025** nachholen und [buchen](lohn-buchung.md#buchung). Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat](https://www.bundesanzeiger.de/pub/publication/PmjQpsETXHxRXIbrk8c/content/PmjQpsETXHxRXIbrk8c/BAnz%20AT%2007.12.2023%20B1.pdf?inline+=) und [1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Fehlen die [Jahreswerte](entwicklung-jahreswerte.md#jahreswerte), bleibt die Abrechnung gesperrt.
 

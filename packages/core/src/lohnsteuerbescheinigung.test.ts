@@ -39,6 +39,7 @@ const MINIJOB: LohnStammdaten = { ...GGF, art: "minijob", monatsgehalt: 603_00, 
 const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zahltag">> = {
   "400000": {
     steuerBrutto: 400000,
+    sonstigeBezuege: 0,
     svBrutto: 400000,
     lohnsteuer: 53066,
     soli: 0,
@@ -54,6 +55,7 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
   },
   "150000": {
     steuerBrutto: 150000,
+    sonstigeBezuege: 0,
     svBrutto: 150000,
     lohnsteuer: 991,
     soli: 0,
@@ -69,6 +71,7 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
   },
   "600000": {
     steuerBrutto: 600000,
+    sonstigeBezuege: 0,
     svBrutto: 600000,
     lohnsteuer: 108525,
     soli: 0,
@@ -94,6 +97,7 @@ function abrechnung(stammdaten: LohnStammdaten, monat: number, jahr = 2026, entg
     zahltag: `${jahr}-${String(monat).padStart(2, "0")}-28`,
     stammdaten,
     steuerBrutto: r.steuerBrutto,
+    sonstigeBezuege: 0,
     svBrutto: r.svBrutto,
     lohnsteuer: r.lohnsteuer,
     soli: r.soli,
@@ -181,6 +185,45 @@ describe("lohnsteuerbescheinigung", () => {
     expect([w.von, w.bis]).toEqual(["2026-04-01", "2026-12-31"]);
   });
 
+  describe("Einmalzahlung nach dem Austritt (BMF-Schreiben vom 5.9.2024, Abschnitt III)", () => {
+    const danach = (austritt: string, steuerklasse: 1 | 6, monate: number[]) => {
+      const s = { ...GGF, austritt, steuerklasse };
+      const einmalzahlung = { art: "tantieme", bezeichnung: "Tantieme", betrag: 20_000_00, jahresarbeitslohn: 0, geschaetzt: false } as const;
+      const abrechnungen = monate.map((monat): LstbAbrechnung => {
+        const zahltag = `2026-${String(monat).padStart(2, "0")}-15`;
+        const r = lohnabrechnung({ jahr: 2026, monat, stammdaten: s, geburtsdatum: "1980-04-12", bundesland: "HB", zahltag, einmalzahlung });
+        if (!r.ok) throw new Error(r.meldung);
+        return { ...r, monat, zahltag, stammdaten: s, sonstigeBezuege: 20_000_00 };
+      });
+      return lohnsteuerbescheinigung(eingabe(s, { abrechnungen }));
+    };
+
+    it("in einem späteren Jahr: Zeile 1 ist der Monat der Zahlung", () => {
+      expect(danach("2025-09-30", 6, [5])).toMatchObject({
+        status: "bereit",
+        werte: { von: "2026-05-01", bis: "2026-05-31", bruttoarbeitslohn: 20_000_00, lohnsteuer: 3547_00, kirchensteuer: 319_23 },
+      });
+    });
+
+    it.each([
+      ["im Jahr des Austritts", "2026-03-31", 6 as const, [5], /gesondert zu bescheinigen/],
+      ["in zwei Monaten", "2025-09-30", 6 as const, [5, 7], /gesondert zu bescheinigen/],
+      ["nicht in Steuerklasse VI", "2025-09-30", 1 as const, [5], /nach dem Austritt.*Großbuchstabe S/],
+    ])("%s: nicht unterstützt", (_, austritt, steuerklasse, monate, meldung) => {
+      expect(danach(austritt, steuerklasse, monate)).toMatchObject({ status: "nicht-unterstuetzt", meldung: expect.stringMatching(meldung) });
+    });
+  });
+
+  it("Eintritt im Jahr mit Einmalzahlung: Großbuchstabe S offen, deshalb keine Bescheinigung", () => {
+    const status = (steuerklasse: 1 | 6) => {
+      const s = { ...GGF, eintritt: "2026-04-01", steuerklasse };
+      const abrechnungen = monate(4, 12).map((m) => ({ ...abrechnung(s, m), sonstigeBezuege: m === 5 ? 20_000_00 : 0 }));
+      return lohnsteuerbescheinigung(eingabe(s, { abrechnungen }));
+    };
+    expect(status(1)).toMatchObject({ status: "nicht-unterstuetzt", meldung: expect.stringContaining("Großbuchstabe S") });
+    expect(status(6)).toMatchObject({ status: "bereit" });
+  });
+
   it("Merkmale je Änderung mit dem ersten Tag des Monats", () => {
     const ab = { ...GGF, steuerklasse: 3 as const, kinderfreibetraege: 1500, konfession: null };
     const w = bereit(eingabe(GGF, { abrechnungen: [...monate(1, 4).map((m) => abrechnung(GGF, m)), ...monate(5, 12).map((m) => abrechnung(ab, m))] }));
@@ -230,6 +273,28 @@ describe("lohnsteuerbescheinigung", () => {
   it("privat versicherter Geschäftsführer: Basisbeitrag des letzten Monats und Summe des Jahres", () => {
     const s: LohnStammdaten = { ...GGF, kv: { art: "privat", basisbeitrag: 650_00, arbeitgeberzuschuss: 0 } };
     expect(bereit(eingabe(s)).pkvBasis).toEqual({ letzterMonat: 650_00, jahr: 7800_00 });
+  });
+
+  it("eine Einmalzahlung zählt in Zeile 3; 2025 mit privater Krankenversicherung nicht unterstützt", () => {
+    const mit = (s: LohnStammdaten, jahr: number) =>
+      monate(1, 12).map((m) => {
+        const a = abrechnung(s, m, jahr);
+        return m === 5 ? { ...a, steuerBrutto: a.steuerBrutto + 20_000_00, sonstigeBezuege: 20_000_00, lohnsteuer: a.lohnsteuer + 8322_00 } : a;
+      });
+    expect(bereit(eingabe(GGF, { abrechnungen: mit(GGF, 2026) }))).toMatchObject({ bruttoarbeitslohn: 92_000_00, lohnsteuer: 12 * 1289_33 + 8322_00 });
+    const privat: LohnStammdaten = { ...GGF, kv: { art: "privat", basisbeitrag: 650_00, arbeitgeberzuschuss: 0 } };
+    expect(bereit(eingabe(privat, { abrechnungen: mit(privat, 2026) })).pkvBasis).toEqual({ letzterMonat: 650_00, jahr: 7800_00 });
+    expect(lohnsteuerbescheinigung(eingabe(privat, { jahr: 2025, abrechnungen: mit(privat, 2025) }))).toMatchObject({
+      status: "nicht-unterstuetzt",
+      meldung: expect.stringContaining("Einmalzahlung 2025"),
+    });
+  });
+
+  it("Steuerklasse VI: gesetzlich versichert bescheinigt, privat versichert nicht unterstützt", () => {
+    const sechs: LohnStammdaten = { ...GGF, steuerklasse: 6 };
+    expect(bereit(eingabe(sechs)).merkmale).toMatchObject([{ steuerklasse: 6 }]);
+    const privat: LohnStammdaten = { ...sechs, kv: { art: "privat", basisbeitrag: 650_00, arbeitgeberzuschuss: 0 } };
+    expect(lohnsteuerbescheinigung(eingabe(privat))).toMatchObject({ status: "nicht-unterstuetzt", meldung: expect.stringContaining("Steuerklasse VI") });
   });
 
   it("Minijob mit Pauschsteuer: keine Bescheinigung (§ 41b Abs. 6 EStG)", () => {

@@ -191,6 +191,38 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(abrechnung.getByRole("row", { name: "Lohnsteuer" })).toContainText(`-${bmf!.lohnsteuer}`);
   await expect(abrechnung.getByRole("row", { name: "Kirchensteuer" })).toContainText(`-${bmf!.kirchensteuer}`);
   await expect(abrechnung.getByText("Entwurf", { exact: true })).toBeVisible();
+  // Leistungen neben dem Gehalt: Der Internetzuschuss kommt zur Auszahlung hinzu, der Gutschein ändert sie nicht
+  const bezuege = abrechnung.getByRole("form", { name: "Entwurf neu berechnen" });
+  await bezuege.getByText("Leistungen neben dem Gehalt", { exact: true }).click();
+  await bezuege.getByLabel("Internetzuschuss im Monat").fill("30,00");
+  // Noch nicht gerechnete Angaben gingen beim Festschreiben verloren
+  await abrechnung.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(abrechnung.getByRole("alert")).toContainText("Berechne den Entwurf neu");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByRole("row", { name: /Internetzuschuss, pauschal versteuert/ })).toContainText("30,00");
+  await bezuege.getByLabel("Internetzuschuss im Monat").fill("");
+  // Sachbezug: geht vom Netto wieder ab; ohne Wert für die Umsatzsteuer lehnt das Formular ab
+  const fahrzeug = bezuege.getByText("Überlassenes Fahrzeug", { exact: true });
+  await fahrzeug.click();
+  await bezuege.getByLabel("Fahrzeug, Wert im Monat für die Lohnsteuer").fill("3,00");
+  await fahrzeug.click();
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  const umsatzsteuerwert = bezuege.getByLabel("Fahrzeug, Wert im Monat für die Umsatzsteuer");
+  await expect(umsatzsteuerwert).toBeFocused();
+  await expect(umsatzsteuerwert).toHaveAccessibleDescription(/ohne Umsatzsteuer 0,00\./);
+  expect(await axe(), "/lohn mit Fehler am Feld").toEqual([]);
+  await umsatzsteuerwert.fill("12,00");
+  await bezuege.getByLabel("Bezeichnung des Fahrzeugs").fill("E-Roller");
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByRole("row", { name: /E-Roller, schon erhalten/ })).toContainText("-3,00");
+  await expect(abrechnung.getByRole("row", { name: "Brutto" })).toContainText("6.003,00");
+  expect(await axe(), "/lohn mit Sachbezug").toEqual([]);
+  await bezuege.getByLabel("Fahrzeug, Wert im Monat für die Lohnsteuer").fill("");
+  await bezuege.getByLabel("Gutschein im Monat").fill("50,00");
+  await bezuege.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(abrechnung.getByRole("row", { name: /Gutschein \(Sachbezug\), steuerfrei, nicht ausgezahlt/ })).toContainText("50,00");
+  await expect(abrechnung.getByRole("row", { name: "Auszahlung" })).toContainText(bmf!.auszahlung);
   expect(await axe(), "/lohn mit Entwurf").toEqual([]);
   const entwurfPdf = await page.request.get((await abrechnung.getByRole("link", { name: "Entwurf ansehen (PDF)" }).getAttribute("href"))!);
   expect((await entwurfPdf.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
@@ -213,7 +245,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   const csv = await kontoCsv.text();
   expect(csv).toContain(`Lohnkonto;${lohnJahr}`);
   expect(csv).toContain(
-    `28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`,
+    `28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;50,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`,
   );
   const konto = await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/pdf`);
   expect(konto.headers()["content-disposition"]).toContain(`Lohnkonto-${lohnJahr}-Gesellschafter-Erika-Nordlicht-Software-GmbH.pdf`);
@@ -378,6 +410,31 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await erika.getByRole("button", { name: "Entwurf löschen" }).click();
   await bestaetigen(page, "Entwurf löschen");
   await expect(erika.getByRole("button", { name: "Entwurf löschen" })).toHaveCount(0);
+
+  // Nach dem Austritt bekommt Max nur noch eine Einmalzahlung, ohne Gehalt; den Entwurf wieder löschen
+  await go(lohnSeite);
+  const danach = page.getByRole("form", { name: "Einmalzahlung nach dem Austritt" });
+  await page.getByRole("heading", { name: "Einmalzahlung nach dem Austritt" }).click();
+  await expect(danach.getByRole("combobox", { name: "Person" })).toContainText("Max Kurzzeit");
+  await danach.getByLabel("Betrag der Einmalzahlung").fill("20.000,00");
+  await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
+  await expect(danach.getByLabel("Voraussichtlicher Jahresarbeitslohn")).toBeFocused();
+  expect(await axe(), "/lohn mit Einmalzahlung nach dem Austritt").toEqual([]);
+  await danach.getByLabel("Voraussichtlicher Jahresarbeitslohn").fill("72.000,00");
+  const zahltag = danach.getByRole("textbox", { name: "Zahltag" });
+  const vorschlag = await zahltag.inputValue();
+  await zahltag.fill("");
+  await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
+  await expect(zahltag).toBeFocused();
+  await zahltag.fill(vorschlag);
+  await danach.getByRole("button", { name: "Entwurf anlegen" }).click();
+  await expect(page.getByText("Entwurf für Max Kurzzeit angelegt. Prüf ihn oben und schreib ihn fest.")).toBeFocused();
+  const zahlung = page.getByRole("region", { name: "Max Kurzzeit" }).getByRole("region", { name: /^1\. Abrechnung Stufe A/ });
+  await expect(zahlung.getByRole("row", { name: "Brutto" })).toContainText("20.000,00");
+  await expect(zahlung.getByLabel("Entgelt dieses Monats")).toHaveCount(0);
+  await zahlung.getByRole("button", { name: "Entwurf löschen" }).click();
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(page.getByRole("heading", { name: "Einmalzahlung nach dem Austritt" })).toBeVisible();
 
   await page.getByRole("link", { name: `Lohnsteuerbescheinigungen ${lohnJahr}` }).click();
   await page.waitForURL(`**/lohn/bescheinigung/${lohnJahr}`);
@@ -663,7 +720,7 @@ test("Dienstwagen: in den Stammdaten eintragen, Entwurf neu berechnen, Sachbezug
   const entwurf = page.getByRole("region", { name: "Erika Gesellschafter" }).getByRole("region", { name: /Abrechnung Stufe A.*Entwurf/ });
   await expect(entwurf.getByText(/Die Stammdaten haben sich seit dem Entwurf geändert/)).toBeVisible();
   await entwurf.getByRole("button", { name: "Neu berechnen" }).click();
-  await expect(entwurf.getByText("Entwurf neu berechnet.")).toBeVisible();
+  await expect(entwurf.getByText(/^Entwurf neu berechnet: Auszahlung/)).toBeVisible();
   await expect(entwurf.getByRole("row", { name: /^Brutto/ })).toContainText("6.800,00");
   await expect(entwurf.getByRole("row", { name: /^Sachbezug Dienstwagen/ })).toContainText("-800,00");
   await expect(entwurf.getByLabel("Entgelt dieses Monats")).toHaveAttribute("placeholder", /^6\.000,00/);

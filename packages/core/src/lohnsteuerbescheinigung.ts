@@ -1,5 +1,6 @@
 import { naechsterWerktag } from "./holidays.ts";
 import { letzterZahltagVorjahr } from "./lohnsteuer-anmeldung.ts";
+import { istNachAustritt } from "./lohnabrechnung/index.ts";
 import type { Konfession, LohnStammdaten } from "./lohnabrechnung/typen.ts";
 import { privateVorsorge2025 } from "./lohnsteuer/index.ts";
 import type { Cents } from "./money.ts";
@@ -14,8 +15,8 @@ import type { Bundesland } from "./steuernummer.ts";
  * und den Elementen der Schnittstelle Lohnsteuerbescheinigung 2025 (lstb202501.xsd im ERiC-Paket).
  *
  * Bescheinigt werden nur Fälle, die Haben abrechnet; was darüber hinausginge, ist „nicht unterstützt“ statt still falsch:
- * - Zeile 3 ist der steuerpflichtige Arbeitslohn der Abrechnungen (Sachbezüge, sonstige Bezüge und steuerfreie Bezüge
- *   rechnet Haben nicht; Zeilen 8 bis 21 bleiben leer).
+ * - Zeile 3 ist der steuerpflichtige Arbeitslohn der Abrechnungen einschließlich Sachbezug und Einmalzahlungen (steuerfreie
+ *   und ermäßigt besteuerte Bezüge rechnet Haben nicht; Zeilen 8 bis 21 bleiben leer).
  * - Zeilen 22a und 23a: Anteile zur gesetzlichen Rentenversicherung; 25 bis 27: die vom Lohn einbehaltenen Beiträge zur
  *   Kranken-, Pflege- und Arbeitslosenversicherung. Zeile 24 (steuerfreie Zuschüsse nach § 3 Nr. 62 EStG) kommt nicht vor:
  *   Haben rechnet keinen Zuschuss. Liegt das Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, kann die
@@ -34,6 +35,8 @@ export interface LstbAbrechnung {
   /** Stand der Stammdaten, mit dem abgerechnet wurde */
   stammdaten: LohnStammdaten;
   steuerBrutto: Cents;
+  /** In `steuerBrutto` enthaltene Einmalzahlungen */
+  sonstigeBezuege: Cents;
   svBrutto: Cents;
   lohnsteuer: Cents;
   soli: Cents;
@@ -133,6 +136,11 @@ function nichtUnterstuetzt(a: LstbAbrechnung, jahr: number): string | null {
   if (s.faktor !== 1000) return `Das Faktorverfahren (${monat}) bescheinigt Haben nicht.`;
   if (s.kv.art === "privat" && s.kv.arbeitgeberzuschuss > 0)
     return `Einen Zuschuss zur privaten Krankenversicherung (${monat}) bescheinigt Haben nicht (Zeile 24).`;
+  // Der PAP lässt private Beiträge in Klasse VI außer Ansatz (MVSPKVPV); was die Bescheinigung dann nennt, ist nicht belegt
+  if (s.steuerklasse === 6 && s.kv.art === "privat")
+    return `Steuerklasse VI mit privater Krankenversicherung (${monat}) bescheinigt Haben nicht (Beiträge zur privaten Basisabsicherung).`;
+  if (jahr === 2025 && s.kv.art === "privat" && a.sonstigeBezuege > 0)
+    return `Eine Einmalzahlung 2025 mit privater Krankenversicherung (${monat}) bescheinigt Haben nicht (Mindestvorsorgepauschale in Zeile 28).`;
   // Über der BBG der KV (zugleich besondere Jahresarbeitsentgeltgrenze, § 6 Abs. 7 SGB V) kann die Versicherung freiwillig
   // sein. Verglichen wird das Entgelt mit der Grenze, nicht mit der Bemessung: Im Übergangsbereich ist die beitragspflichtige
   // Einnahme kleiner als das Entgelt (§ 20 Abs. 2a SGB IV), ohne dass die Grenze erreicht wäre.
@@ -172,10 +180,19 @@ export function lohnsteuerbescheinigung(e: LstbEingabe): LstbErgebnis {
     return { status: "nicht-unterstuetzt", meldung: "Für einen Monat gibt es mehr als eine gültige Abrechnung." };
   }
 
-  // Zeile 1: Dauer des Dienstverhältnisses im Jahr; Haben rechnet nur ganze Monate
+  const zahlung = abrechnungen.find((a) => istNachAustritt(e.austritt, jahr, a.monat));
+  if (zahlung && (abrechnungen.length > 1 || e.austritt! >= `${jahr}-01-01`)) {
+    return {
+      status: "nicht-unterstuetzt",
+      meldung: `Die Einmalzahlung nach dem Austritt (${MONATE[zahlung.monat - 1]}) ist gesondert zu bescheinigen, mit dem Monat der Zahlung in Zeile 1 (BMF-Schreiben vom 5.9.2024, Abschnitt III). Haben führt je Person und Jahr nur eine Bescheinigung. Übermittle beide in Mein ELSTER.`,
+    };
+  }
+
+  // Zeile 1: Dauer des Dienstverhältnisses im Jahr (Haben rechnet nur ganze Monate), nach seinem Ende der Monat der Zahlung
+  // (BMF-Schreiben vom 5.9.2024, Abschnitte I.1 und III, https://datenbank.nwb.de/Dokument/1052278/)
   // Datumstexte JJJJ-MM-TT: der spätere von Eintritt und Jahresbeginn
-  const von = [e.eintritt, `${jahr}-01-01`].sort().at(-1)!;
-  const bis = e.austritt && e.austritt < `${jahr}-12-31` ? e.austritt : `${jahr}-12-31`;
+  const von = zahlung ? `${jahr}-${pad(zahlung.monat)}-01` : [e.eintritt, `${jahr}-01-01`].sort().at(-1)!;
+  const bis = zahlung ? letzterTag(jahr, zahlung.monat) : e.austritt && e.austritt < `${jahr}-12-31` ? e.austritt : `${jahr}-12-31`;
   if (von.slice(0, 4) !== String(jahr) || bis.slice(0, 4) !== String(jahr) || von > bis) {
     return { status: "nicht-unterstuetzt", meldung: `Eintritt und Austritt passen nicht zu den Abrechnungen ${jahr}.` };
   }
@@ -186,6 +203,14 @@ export function lohnsteuerbescheinigung(e: LstbEingabe): LstbErgebnis {
   }
   const ausserhalb = abrechnungen.find((a) => a.monat < ersterMonat || a.monat > letzterMonat);
   if (ausserhalb) return { status: "nicht-unterstuetzt", meldung: `Die Abrechnung für ${MONATE[ausserhalb.monat - 1]} liegt außerhalb der Beschäftigung.` };
+  // Großbuchstabe S (§ 41b Abs. 1 Satz 2 Nr. 3 EStG): nötig, wenn der Jahresarbeitslohn früheren Arbeitslohn des Jahres bei
+  // anderen Arbeitgebern nicht enthält; in Steuerklasse VI gilt er nicht
+  if ((zahlung || e.eintritt > `${jahr}-01-01`) && abrechnungen.some((a) => a.sonstigeBezuege > 0 && a.stammdaten.steuerklasse !== 6)) {
+    return {
+      status: "nicht-unterstuetzt",
+      meldung: `Eine Einmalzahlung ${zahlung ? "nach dem Austritt" : `bei Eintritt im Jahr ${jahr}`} bescheinigt Haben nur in Steuerklasse VI: Ob der Großbuchstabe S nötig ist, hängt von früherem Arbeitslohn des Jahres ab, den Haben nicht kennt.`,
+    };
+  }
   if (e.entwuerfe.length > 0) return entwurfOffen(e.entwuerfe);
   if (e.heute <= bis) {
     return {

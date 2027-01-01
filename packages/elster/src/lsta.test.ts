@@ -109,6 +109,28 @@ describe("Lohnsteuer-Anmeldung", () => {
   });
 });
 
+describe("pauschale Lohnsteuer (Kz 41)", () => {
+  const kennzahlen: LstaKennzahlen = { ...GGF_NOVEMBER, kz41: { vorjahr: 0, lfdJahr: 12_50, folgejahr: 0 }, kz48: 1_301_83, kz83: 1_404_97 };
+
+  const reihenfolge = (year: number, k = kennzahlen) =>
+    [...buildLStAXml({ ...basis, zeitraum: { year, zeitraum: 11 }, kennzahlen: k }).matchAll(/<(Kz4\w+)>([^<]*)</g)].map(([, kz, wert]) => `${kz}=${wert}`);
+
+  it("steht als Summe 2026 vor und ab 2027 nach Kz 42", () => {
+    expect(reihenfolge(2026)).toEqual(["Kz41=12.50", "Kz42_lfdJahr=1289.33", "Kz42=1289.33", "Kz48=1301.83", "Kz49=0.00"]);
+    expect(reihenfolge(2027)).toEqual(["Kz42_lfdJahr=1289.33", "Kz42=1289.33", "Kz41=12.50", "Kz48=1301.83", "Kz49=0.00"]);
+  });
+
+  it("steht in der Ausfüllliste", () => {
+    const { felder } = lstaAusfuellliste({ ...basis, kennzahlen });
+    expect(felder[0]).toEqual({ kennung: "Kz41", bezeichnung: "Summe der pauschalen Lohnsteuer (ohne § 37b EStG) (Kz 41)", eingabe: "12,50" });
+  });
+
+  it("ist nie negativ", () => {
+    const negativ = { ...kennzahlen, kz41: { vorjahr: 0, lfdJahr: -12_50, folgejahr: 0 }, kz48: 1_276_83, kz83: 1_379_97 };
+    expect(() => buildLStAXml({ ...basis, kennzahlen: negativ })).toThrow("nicht negativ");
+  });
+});
+
 describe("Erstellungsdatum der Lohnsteuer-Anmeldung", () => {
   it("ist der Tag in Deutschland, unabhängig von der Zeitzone des Prozesses", () => {
     // 02.12.2026 23:30 UTC ist in Deutschland schon der 3. Dezember

@@ -13,7 +13,7 @@ import { entnahmeQuellen } from "./entnahme-quellen.ts";
 import { vorsteuerAusBelegen } from "./vorsteuer-belege.ts";
 import { kennzahlenDerVoranmeldung } from "./umsaetze-nach-leistung.ts";
 import { ausbuchungsQuellen, rechnungsQuellen } from "./umsatz-quellen-rechnungen.ts";
-import { bareinnahmeQuellen, direktKategorieQuellen } from "./umsatz-quellen-ohne-rechnung.ts";
+import { bareinnahmeQuellen, direktKategorieQuellen, sachbezugQuellen } from "./umsatz-quellen-ohne-rechnung.ts";
 import { anzahlungsQuellen, zahlungsQuellenBeiIst } from "./umsatz-quellen-zahlungen.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { offeneVorgaenge } from "../vollstaendigkeit/index.ts";
@@ -24,9 +24,9 @@ export interface RevenueSource {
   /**
    * payment = Zahlungseingang (Ist), invoice = Rechnung (Soll), entnahme = private Kfz-Nutzung oder Entnahme einer Anlage, ausbuchung = Skonto oder
    * Forderungsausfall (§ 17), direkt = Bankumsatz direkt auf eine Einnahmekategorie gebucht (Ist und Soll), kasse =
-   * Bareinnahme ohne Rechnung im Kassenbuch (Ist und Soll)
+   * Bareinnahme ohne Rechnung im Kassenbuch (Ist und Soll), sachbezug = steuerpflichtiger Sachbezug einer Lohnabrechnung
    */
-  type: "payment" | "invoice" | "entnahme" | "ausbuchung" | "direkt" | "kasse";
+  type: "payment" | "invoice" | "entnahme" | "ausbuchung" | "direkt" | "kasse" | "sachbezug";
   /** Bei Entnahmen: das Fahrzeug bzw. die entnommene Anlage */
   assetId?: string;
   /** Bei der Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085): das Fahrzeug */
@@ -185,6 +185,7 @@ export async function computeVatFigures(period: VatPeriod, q: Db | Tx = db, cont
     ...(await ausbuchungsQuellen(q, context, start, end, advanceIds)),
     ...(await direktKategorieQuellen(q, start, end)),
     ...(await bareinnahmeQuellen(q, start, end)),
+    ...(await sachbezugQuellen(q, start, end)),
   ];
 
   // Private Kfz-Nutzung und entnommene Anlagen: unentgeltliche Wertabgaben im Monat der Leistung, auch bei Ist-Versteuerung
@@ -211,14 +212,14 @@ export interface PreflightIssue {
   tone: "warn" | "info";
   text: string;
   /** Wohin der Hinweis führt; die gefilterte Liste dazu liefert vorpruefungZiel (lib/vorpruefung-ziel.ts) */
-  link: "/bank" | "/belege" | "/rechnungen" | "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten" | "/buchungen";
+  link: "/bank" | "/belege" | "/rechnungen" | "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten" | "/buchungen" | "/lohn";
   /** Nur bei `/bank`: offene Umsätze dieser Richtung im Zeitraum */
   bewegung?: "zugang" | "abgang";
   /** Nur bei `/bank`: das eine Konto, um das es geht */
   konto?: string;
   /** Nur bei `/konten`: das Sachkonto, um das es geht */
   sachkonto?: string;
-  /** Nur bei `/buchungen`: der Monat, den die Seite zeigen soll */
+  /** Nur bei `/buchungen` und `/lohn`: der Monat, den die Seite zeigen soll */
   buchungsmonat?: VatPeriod;
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";

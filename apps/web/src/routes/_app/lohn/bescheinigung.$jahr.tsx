@@ -45,6 +45,7 @@ const STATUS: Record<Mitarbeiter["status"], string> = {
   bereit: "bereit zur Übermittlung",
   uebermittelt: "übermittelt",
   abweichend: "übermittelt, die Abrechnungen ergeben inzwischen andere Werte: Korrektur nötig",
+  "zu-pruefen": "übermittelt, seitdem kam etwas dazu, das Haben nicht bescheinigt",
   storniert: "storniert",
   keine: "keine Bescheinigung",
   offen: "noch nicht fertig",
@@ -135,6 +136,7 @@ function MitarbeiterKarte({ data, m }: { data: Data; m: Mitarbeiter }) {
           {m.ergebnis.meldung}
         </div>
       )}
+      {m.status === "zu-pruefen" && <p style={{ margin: 0 }}>Zuletzt übermittelt wurden diese Werte. Was seitdem dazukam, fehlt darin:</p>}
       {werte && <Werte werte={werte} name={m.name} />}
       {m.ausdruck && (m.ausdruck === "uebermittelt" || data.firmenfehler.length === 0) && (
         <p style={{ margin: 0 }}>
@@ -146,8 +148,8 @@ function MitarbeiterKarte({ data, m }: { data: Data; m: Mitarbeiter }) {
       <UebermittlungKlaeren unklar={m.unklar} beim="bei der Finanzverwaltung" />
       {!data.ohneSchnittstelle && m.naechste && <EricSenden data={data} m={m} />}
       {!data.ohneSchnittstelle && !offen && m.aktuell?.kind !== "portal" && <EricStorno data={data} m={m} />}
-      {!m.unklar && (m.naechste || (offen && m.ergebnis.status === "nicht-unterstuetzt")) && (
-        <Vermerk data={data} m={m} art={m.naechste === "korrektur" ? "korrektur" : "neu"} />
+      {!m.unklar && (m.naechste || m.status === "zu-pruefen" || (offen && m.ergebnis.status === "nicht-unterstuetzt")) && (
+        <Vermerk data={data} m={m} art={offen ? "neu" : "korrektur"} />
       )}
       {!m.unklar && !offen && <Vermerk data={data} m={m} art="storno" />}
       {m.verlauf.length > 0 && (
@@ -301,7 +303,7 @@ function Vermerk({ data, m, art }: { data: Data; m: Mitarbeiter; art: "neu" | "k
       <p className="small muted" style={{ margin: 0 }}>
         {art === "storno"
           ? "Nur, wenn die Bescheinigung nicht hätte übermittelt werden dürfen; falsche Werte korrigierst du mit einer Korrektur (§ 93c Abs. 3 AO)."
-          : `Nach dem Absenden in Mein ELSTER: Tag und Transferticket aus der Bestätigung. Haben hält die Werte ${art === "korrektur" ? "der Korrektur " : ""}fest, die es gerade rechnet.`}
+          : `Nach dem Absenden in Mein ELSTER: Tag und Transferticket aus der Bestätigung. ${m.ergebnis.status === "bereit" ? `Haben hält die Werte ${art === "korrektur" ? "der Korrektur " : ""}fest, die es gerade rechnet.` : "Die Werte kennt Haben nicht und hält sie nicht fest."}`}
       </p>
       <div className="actions" style={{ alignItems: "end" }}>
         <Field label="Übermittelt am">

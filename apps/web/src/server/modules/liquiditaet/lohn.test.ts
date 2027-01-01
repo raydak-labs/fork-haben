@@ -240,9 +240,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
     const oktober = await auszahlung("Muster", 10);
     const november = await auszahlung("Muster", 11);
     expect(november).toBeGreaterThan(oktober);
-    // Steuerklasse VI rechnet Haben nicht, wie ein Jahr ohne Jahreswerte
+    // Das Faktorverfahren rechnet Haben nicht, wie ein Jahr ohne Jahreswerte
     const [erika] = await sql<{ id: string }[]>`select id from employees`;
-    await lohn.saveEmployee(ACTOR, erika!.id, { ...GGF, steuerklasse: 6 });
+    await lohn.saveEmployee(ACTOR, erika!.id, { ...GGF, steuerklasse: 4, faktor: 900 });
     const r = await laden();
     expect(kurz(r).filter((p) => p[2] === "geschaetzt")).toEqual([
       ["2026-12-31", oktober, "geschaetzt", "Löhne Dezember 2026", "2026-12"],
@@ -307,8 +307,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
         steuertage, sv_tage, stufe, gegenpruefen, hinweise
       from payslips where month = 10 and year = 2026`;
     const oktober = await auszahlung("Muster", 10);
-    // Steuerklasse VI rechnet Haben nicht: die letzte Abrechnung fortgeschrieben, auch mit Sachbezug
-    await lohn.saveEmployee(ACTOR, erika, { ...GGF, dienstwagen, steuerklasse: 6 });
+    // Das Faktorverfahren rechnet Haben nicht: die letzte Abrechnung fortgeschrieben, auch mit Sachbezug
+    await lohn.saveEmployee(ACTOR, erika, { ...GGF, dienstwagen, steuerklasse: 4, faktor: 900 });
     const r = await laden();
     expect(kurz(r).filter((p) => p[2] === "geschaetzt")).toEqual([
       ["2026-11-30", oktober, "geschaetzt", "Löhne November 2026", "2026-11"],

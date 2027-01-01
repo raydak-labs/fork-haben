@@ -7,19 +7,22 @@ description: >-
 
 # Buchung der Lohnabrechnung
 
-Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel außer am Erlös aus dem [Sachbezug](#mit-dienstwagen). Beschreibung: `Lohn <Monat> · <Name>`.
+Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel außer am Erlös aus einem [Sachbezug](#mit-dienstwagen). Beschreibung: `Lohn <Monat> · <Name>`.
 
-Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN` in `packages/core/src/lohn-buchung.ts`).
+Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN`, `LOHN_BESTANDTEIL_KONTEN` und `LOHN_SACHBEZUG_KONTEN` in `packages/core/src/lohn-buchung.ts`).
 
 ## Konten
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
-| 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto | |
+| 4120 Gehälter, 4124 Geschäftsführergehälter der GmbH-Gesellschafter bzw. 4195 Löhne für Minijobs | 6020, 6024 bzw. 6035 | Brutto ohne Tantieme und Sachbezug | |
+| 4126 Tantiemen Gesellschafter-Geschäftsführer | 6026 | Tantieme | |
+| 4147 Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer | 6067 | [Leistungen neben dem Gehalt](lohn-abrechnung.md#leistungen-neben-dem-gehalt) | |
+| 4196 Pauschale Steuer für Gesellschafter-Geschäftsführer | 6037 | pauschale Lohnsteuer mit Soli und Kirchensteuer darauf | |
 | 4130 Gesetzliche soziale Aufwendungen bzw. im Minijob 4144 Soziale Abgaben für Minijobber | 6110 bzw. 6171 | Anteile des Arbeitgebers, Umlagen U1, U2, Insolvenzgeld | |
 | 4194 Pauschale Steuer für Minijobber | 6036 | Pauschsteuer 2 % | |
 | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 | | Auszahlung |
-| 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | | Lohnsteuer, Soli, Kirchensteuer |
+| 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | | Lohnsteuer, Soli, Kirchensteuer, auch die pauschale |
 | 1742 Verbindlichkeiten im Rahmen der sozialen Sicherheit | 3740 | | Anteile beider Seiten, Umlagen, im Minijob die Pauschsteuer |
 
 ## Beispiel
@@ -61,9 +64,33 @@ Beispiel Gesellschafter-Geschäftsführerin mit 5.500,00 € Barlohn und Dienstw
 
 In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und Gehälter (`staff.salaries.inKind`), der Erlös auf den Sachbezug aus Kfz-Gestellung unter den sonstigen Erträgen (`otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`).
 
+## Mit eingetragenem Sachbezug
+
+Ein [Fahrzeug mit eingetragenen Werten](lohn-abrechnung.md#überlassenes-fahrzeug) bucht Haben auf dieselben Konten. Der Erlös richtet sich nach dem Wert für die Umsatzsteuer. Den Unterschied zum Wert für die Lohnsteuer nimmt 8610 bzw. 4946 auf, den Gewinn mindert so nur die Umsatzsteuer. Beispiel mit 3,00 € für die Lohnsteuer und 12,00 € brutto für die Umsatzsteuer:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 4153 Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer | 6073 | 3,00 | |
+| 8610 Verrechnete sonstige Sachbezüge | 4946 | 9,00 | |
+| 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | 4947 | | 10,08 |
+| 1776 Umsatzsteuer 19 % | 3806 | | 1,92 |
+
+Ohne Umsatzsteuer steht der ganze Lohnwert bei 8610 bzw. 4946 im Haben, als Kleinunternehmer der Wert für die Umsatzsteuer bei 8614 bzw. 4949. In der E-Bilanz steht 8610 bzw. 4946 bei den übrigen Sachbezügen (`otherOpRevenue.ownConsumption.nonCashBenefitsOther`).
+
 ## Storno und Zahlung
 
 Bei Geschäftsführern und Minijobs ist ein Storno der Abrechnung eine Gegenbuchung am selben Tag. Bezahlt werden die Verbindlichkeiten im [Bankabgleich](buchhaltung-buchungssaetze-bank.md).
+
+## Tantieme
+
+Eine Tantieme aus der [Einmalzahlung](lohn-abrechnung.md#einmalzahlung) steht auf ihrem eigenen Konto, jede andere Einmalzahlung beim Gehalt.
+
+Hast du im Vorjahr eine Rückstellung für die Tantieme gebildet, war der Aufwand schon dort. Haben löst sie nicht selbst auf. Buch sie nach dem Festschreiben [manuell](buchhaltung-manuell.md) aus:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| Konto der Rückstellung, etwa 0970 | etwa 3070 | Tantieme laut Rückstellung | |
+| 4126 | 6026 | | Tantieme laut Rückstellung |
 
 ## Minijobs und Berufsgenossenschaft
 

@@ -76,6 +76,55 @@ export interface LohnStammdaten {
   minijob: { rvBefreit: boolean; pauschsteuer: boolean };
 }
 
+/** Einmalzahlungen nach dem Konto, auf das sie gebucht werden */
+export const EINMALZAHLUNGEN = {
+  tantieme: "Tantieme",
+  sonstige: "Andere Einmalzahlung",
+} as const;
+
+export type EinmalzahlungArt = keyof typeof EINMALZAHLUNGEN;
+
+export interface Einmalzahlung {
+  art: EinmalzahlungArt;
+  /** Text auf der Entgeltabrechnung, etwa „Tantieme 2025“ */
+  bezeichnung: string;
+  betrag: Cents;
+  /** Voraussichtlicher Jahresarbeitslohn ohne diese Einmalzahlung (§ 39b Abs. 3 Satz 1 EStG) */
+  jahresarbeitslohn: Cents;
+  /** Aus Abrechnungen und Monatsgehalt vorgeschlagen, nicht eingetragen */
+  geschaetzt: boolean;
+}
+
+/** Leistungen neben dem Gehalt, pauschal vom Arbeitgeber versteuert oder steuerfrei (leistungen.ts) */
+export type LeistungEingabe =
+  | { art: "internet"; betrag: Cents }
+  | { art: "gutschein"; betrag: Cents }
+  /** `bisher`: im Kalenderjahr schon abgerechnet, für den Höchstbetrag */
+  | { art: "erholung"; betrag: Cents; bisher: Cents }
+  | ({ art: "essen" } & Essenszuschuss)
+  | ({ art: "sachbezug" } & Sachbezug);
+
+export interface Essenszuschuss {
+  mahlzeiten: number;
+  /** Zuschuss des Arbeitgebers je Mahlzeit */
+  zuschuss: Cents;
+  /** Was der Beschäftigte je Mahlzeit selbst zahlt */
+  eigenanteil: Cents;
+}
+
+/** Eingetragener steuerpflichtiger Sachbezug eines Monats, etwa ein überlassener E-Roller (sachbezug.ts) */
+export interface Sachbezug {
+  /** Text auf der Entgeltabrechnung */
+  bezeichnung: string;
+  /** Laufender steuerpflichtiger Arbeitslohn; 0, wenn der Bezug nur umsatzsteuerpflichtig ist */
+  lohnwert: Cents;
+  /** Wert für die Umsatzsteuer, brutto; 0 ohne Umsatzsteuer */
+  umsatzsteuerwert: Cents;
+}
+
+/** Leistungen, die nicht zum steuerpflichtigen Arbeitslohn gehören */
+export type LeistungArt = Exclude<LeistungEingabe["art"], "sachbezug">;
+
 export interface LohnabrechnungEingabe {
   jahr: number;
   /** 1 bis 12 */
@@ -85,8 +134,35 @@ export interface LohnabrechnungEingabe {
   geburtsdatum: string;
   /** Bundesland der Betriebsstätte: Kirchensteuersatz und Pflegeversicherung in Sachsen */
   bundesland: Bundesland;
-  /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */
+  /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt, nach dem Austritt keiner. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */
   entgelt?: Cents;
+  /** Tag der Lohnzahlung, JJJJ-MM-TT; nur für Bezüge nötig, die in das Jahr der Zahlung gehören */
+  zahltag?: string;
+  einmalzahlung?: Einmalzahlung;
+  leistungen?: readonly LeistungEingabe[];
+}
+
+/** Steuer auf eine Einmalzahlung; in `lohnsteuer`, `soli` und `kirchensteuer` der Abrechnung enthalten */
+export interface SonstigerBezug {
+  art: EinmalzahlungArt;
+  jahresarbeitslohn: Cents;
+  geschaetzt: boolean;
+  lohnsteuer: Cents;
+  soli: Cents;
+  kirchensteuer: Cents;
+}
+
+/** Eine Leistung mit der Steuer, die der Arbeitgeber dafür trägt; sie steckt in keiner Steuerspalte der Abrechnung */
+export interface Leistung {
+  art: LeistungArt;
+  /** Bemessungsgrundlage der pauschalen Lohnsteuer */
+  pauschal: Cents;
+  lohnsteuer: Cents;
+  soli: Cents;
+  /** Fehlt ohne Kirchensteuerpflicht */
+  kirchensteuer?: Cents;
+  /** Nur am Essenszuschuss: woraus er berechnet ist */
+  essen?: Essenszuschuss;
 }
 
 /**
@@ -98,15 +174,20 @@ export interface Bestandteil {
   betrag: Cents;
   laufend: boolean;
   steuerpflichtig: boolean;
-  /** Pauschal besteuert nach § 40a Abs. 2 EStG (Minijob) */
+  /** Pauschal besteuert nach § 40a Abs. 2 EStG (Minijob) oder § 40 Abs. 2 EStG (`leistung`) */
   pauschalBesteuert: boolean;
   svPflichtig: boolean;
   gesamtbrutto: boolean;
   /**
-   * Sachbezug Dienstwagen: zählt zum Gesamtbrutto, wird aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV). Fehlt beim Barlohn
-   * und in Abrechnungen aus der Zeit vor #2293; an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
+   * Sachbezug: zählt zum Gesamtbrutto, wird aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV). Dienstwagen („kfz“) oder
+   * eingetragener Sachbezug, `betrag` ist dann der Lohnwert. Fehlt beim Barlohn und in Abrechnungen aus der Zeit vor #2293;
+   * an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
    */
-  sachbezug?: "kfz";
+  sachbezug?: "kfz" | Pick<Sachbezug, "umsatzsteuerwert">;
+  /** Nur an einer Einmalzahlung */
+  sonstigerBezug?: SonstigerBezug;
+  /** Nur an einer Leistung neben dem Gehalt */
+  leistung?: Leistung;
 }
 
 export interface Lohnabrechnung {
@@ -114,11 +195,11 @@ export interface Lohnabrechnung {
   bestandteile: Bestandteil[];
   /** Gesamtbruttoentgelt (§ 1 Abs. 2 Nr. 2 Buchst. c EBV) */
   brutto: Cents;
-  /** Steuerpflichtiger laufender Arbeitslohn (RE4 im PAP) */
+  /** Steuerpflichtiger Arbeitslohn: laufend (RE4 im PAP) und sonstige Bezüge (SONSTB) */
   steuerBrutto: Cents;
   /** Sozialversicherungsbruttoentgelt */
   svBrutto: Cents;
-  /** Pauschal besteuerte Bezüge nach § 40a Abs. 2 EStG */
+  /** Pauschal besteuerte Bezüge nach § 40a Abs. 2 EStG (Minijob) oder § 40 Abs. 2 EStG (Leistungen) */
   pauschalBrutto: Cents;
   /** Sachbezug Dienstwagen: im Gesamtbrutto und im steuerpflichtigen Arbeitslohn enthalten, aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV) */
   sachbezugKfz: Cents;
@@ -128,7 +209,10 @@ export interface Lohnabrechnung {
   sv: SvBeitraege;
   /** Gesamtbrutto abzüglich Steuern und Anteile des Beschäftigten zur Sozialversicherung (§ 1 Abs. 2 Nr. 4 EBV) */
   netto: Cents;
-  /** Netto zuzüglich Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des Sachbezugs Dienstwagen (§ 1 Abs. 2 Nr. 5 bis 7 EBV) */
+  /**
+   * Netto zuzüglich Leistungen neben dem Gehalt und Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des schon
+   * erhaltenen Sachbezugs (§ 1 Abs. 2 Nr. 5 und 7 EBV)
+   */
   auszahlung: Cents;
   /** Steuer- und Sozialversicherungstage im Abrechnungszeitraum (§ 1 Abs. 1 Nr. 6 EBV) */
   steuertage: number;

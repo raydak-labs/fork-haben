@@ -28,8 +28,8 @@ import {
  *
  * Übertragen ist nur der laufende Arbeitslohn ohne Versorgungsbezüge, Freibetrag, Hinzurechnungsbetrag und
  * Faktorverfahren. Mit diesen Eingaben sind im PAP FVB, FVBZ, JLFREIB und JLHINZU null und f = 1; `lohnsteuer` in
- * `index.ts` lehnt die übrigen Fälle ab, bevor sie hier ankommen. Sonstige Bezüge (MSONST) fehlen ganz: Ohne SONSTB
- * und MBV ändert MSONST an LSTLZZ, SOLZLZZ und BK nichts.
+ * `index.ts` lehnt die übrigen Fälle ab, bevor sie hier ankommen. Sonstige Bezüge (MSONST) stehen in
+ * `pap-sonstige.ts`: Ohne MBV ändert MSONST an LSTLZZ, SOLZLZZ und BK nichts.
  */
 
 /** Werte eines Jahres, die im PAP als Zahlen in den Methoden stehen */
@@ -141,7 +141,7 @@ const ZAHL1 = dez("1");
 const ZAHL2 = dez("2");
 const ZAHL7 = dez("7");
 const ZAHL12 = dez("12");
-const ZAHL100 = dez("100");
+export const ZAHL100 = dez("100");
 const ZAHL360 = dez("360");
 const ZAHL700 = dez("700");
 const ZAHL10000 = dez("10000");
@@ -179,7 +179,7 @@ interface Tabellenfreibetraege {
 }
 
 /** MZTABFB (PAP Seite 22): feste Tabellenfreibeträge ohne Vorsorgepauschale; ohne Versorgungsbezüge ist ZVBEZ = 0 */
-function mztabfb(e: PapEingabe, ZRE4: Dezimal, p: PapJahr): Tabellenfreibetraege {
+export function mztabfb(e: PapEingabe, ZRE4: Dezimal, p: PapJahr): Tabellenfreibetraege {
   const ANP = e.STKL < 6 && groesser(ZRE4, NULL) ? kleinster(runden(ZRE4, 0, "auf"), p.arbeitnehmerPauschbetrag) : NULL;
   const SAP = e.STKL < 6 ? p.SAP : NULL;
   const EFA = e.STKL === 2 ? p.EFA : NULL;
@@ -263,6 +263,11 @@ function upevp2026(e: PapEingabe, ZRE4VP: Dezimal, p: Pap2026): Dezimal {
   return groesster(VSP, VSPN);
 }
 
+/** Vorsorgepauschale des Jahres in Euro; ohne Entschädigungen ist ZRE4VP der Jahresarbeitslohn */
+export function upevp(e: PapEingabe, ZRE4VP: Dezimal, p: PapJahr): Dezimal {
+  return p.jahr === 2025 ? upevp2025(e, ZRE4VP, p) : upevp2026(e, ZRE4VP, p);
+}
+
 /** UPTAB25 und UPTAB26 (PAP Seite 38): tarifliche Einkommensteuer nach § 32a EStG in Euro, mal KZTAB */
 export function uptab(X: Dezimal, KZTAB: 1 | 2, p: PapJahr): Dezimal {
   const zone = (): Dezimal => {
@@ -309,7 +314,7 @@ function mst5_6(ZZX: Dezimal, p: PapJahr): Dezimal {
 }
 
 /** MLSTJAHR mit UPMLST (PAP Seiten 23 und 25): Jahressteuer in Euro auf ZRE4 nach Abzug von ZTABFB und VSP */
-function mlstjahr(e: PapEingabe, ZRE4: Dezimal, ZTABFB: Dezimal, KZTAB: 1 | 2, VSP: Dezimal, p: PapJahr): Dezimal {
+export function mlstjahr(e: PapEingabe, ZRE4: Dezimal, ZTABFB: Dezimal, KZTAB: 1 | 2, VSP: Dezimal, p: PapJahr): Dezimal {
   const ZVE = minus(minus(ZRE4, ZTABFB), VSP);
   const X = kleiner(ZVE, ZAHL1) ? NULL : runden(geteiltExakt(ZVE, ganzzahl(KZTAB)), 0, "ab");
   return e.STKL < 5 ? uptab(X, KZTAB, p) : mst5_6(X, p);
@@ -335,7 +340,7 @@ export function papLaufenderArbeitslohn(e: PapEingabe, p: PapJahr): PapAusgabe {
   const ZRE4J = mre4jl(e);
   const ZRE4 = groesster(runden(minus(ZRE4J, mre4alte(e, ZRE4J)), 2, "ab"), NULL);
   const { ZTABFB, KZTAB, KFB } = mztabfb(e, ZRE4, p);
-  const VSP = p.jahr === 2025 ? upevp2025(e, ZRE4J, p) : upevp2026(e, ZRE4J, p);
+  const VSP = upevp(e, ZRE4J, p);
 
   const LSTJAHR = runden(mlstjahr(e, ZRE4, ZTABFB, KZTAB, VSP, p), 0, "ab");
   const LSTLZZ = upanteil(mal(LSTJAHR, ZAHL100), e.LZZ);

@@ -7886,14 +7886,14 @@ export const employees = pgTable(
   ],
 );
 
-/** Lohnlauf eines Monats mit dem Tag der Lohnzahlung */
+/** Lohnlauf eines Monats mit dem Tag der Lohnzahlung; ohne Zahltag, solange er nur Einmalzahlungen nach dem Austritt enthält */
 export const payrollRuns = pgTable(
   "payroll_runs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     year: integer("year").notNull(),
     month: smallint("month").notNull(),
-    zahltag: date("zahltag", { mode: "string" }).notNull(),
+    zahltag: date("zahltag", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("payroll_runs_month").on(t.year, t.month), check("payroll_runs_month_range", sql`${t.month} between 1 and 12`)],

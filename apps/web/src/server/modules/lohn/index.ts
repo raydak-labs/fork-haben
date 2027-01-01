@@ -22,18 +22,20 @@ export { lohnAuszahlungen, spaetereLohnAuszahlungen, type LohnAuszahlung } from 
 export { searchEmployees, type EmployeeHit } from "./search.ts";
 export {
   abrechnen,
-  ohneAlteEntwuerfe,
   berechne,
+  einmalzahlungNachAustritt,
+  nachAustrittSchema,
   abrechnenSchema,
   entwurfLoeschen,
   entwurfNeuBerechnen,
   entwurfSchema,
   festschreiben,
   festschreibenSchema,
-  monatsuebersicht,
   stornieren,
   stornoSchema,
 } from "./payroll.ts";
+export { monatsuebersicht } from "./monatsuebersicht.ts";
+export { entwuerfeMitUmsatzsteuer, ohneAlteEntwuerfe } from "./bezuege.ts";
 export { abrechnungDatei, lohnkontoDatei, lohnkontoDesJahres } from "./lohnkonto.ts";
 export { gebuchteAbrechnungen, lohnverbindlichkeitSaldo, nachbuchen, offeneLohnverbindlichkeit, sperreLohnzahlung } from "./buchung.ts";
 export { lohnStand, lohnVorschau, type LohnVorschau } from "./vorschau.ts";

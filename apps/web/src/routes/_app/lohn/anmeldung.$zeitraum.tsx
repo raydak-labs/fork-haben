@@ -148,6 +148,7 @@ function KennzahlenTable({ kennzahlen: k, caption }: { kennzahlen: LstaKennzahle
   };
   const zeilen: Zeile[] = [
     { kz: "42", bezeichnung: "Summe der einzubehaltenden Lohnsteuer", teile: k.kz42, wert: formatEuro(summeJahresteile(k.kz42)) },
+    ...(k.kz41 ? [{ kz: "41", bezeichnung: "Summe der pauschalen Lohnsteuer", teile: k.kz41, wert: formatEuro(summeJahresteile(k.kz41)) }] : []),
     { kz: "48", bezeichnung: "Verbleiben", teile: null, wert: formatEuro(k.kz48) },
     { kz: "49", bezeichnung: "Solidaritätszuschlag", teile: k.kz49, wert: formatEuro(summeJahresteile(k.kz49)) },
     ...kirche("61", "Evangelische Kirchensteuer"),
@@ -218,6 +219,9 @@ function Abrechnungen({ data }: { data: Data }) {
                 <div className="small muted">
                   {monatsname(a.year, a.month)} · {BESCHAEFTIGUNGSARTEN[a.art]}
                   {a.pauschsteuer > 0 ? ` · Pauschsteuer ${formatEuro(a.pauschsteuer)} an die Minijob-Zentrale` : ""}
+                  {a.pauschal.lohnsteuer > 0
+                    ? ` · auf Leistungen neben dem Gehalt pauschal ${formatEuro(a.pauschal.lohnsteuer)} Lohnsteuer, ${formatEuro(a.pauschal.soli)} Soli${a.pauschal.kirchensteuer > 0 ? `, ${formatEuro(a.pauschal.kirchensteuer)} Kirchensteuer` : ""}`
+                    : ""}
                 </div>
               </td>
               <td className="num">{formatEuro(a.lohnsteuer)}</td>

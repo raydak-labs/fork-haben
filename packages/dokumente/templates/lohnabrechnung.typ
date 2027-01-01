@@ -134,6 +134,7 @@
 
 #betraege("Bruttoentgelte", d.brutto)
 #if d.abzuege.len() > 0 { betraege("Gesetzliche Abzüge (laufend)", d.abzuege) }
+#if d.abzuegeEinmalig.len() > 0 { betraege("Gesetzliche Abzüge (einmalig)", d.abzuegeEinmalig) }
 #if d.vorlaeufig != none { d.vorlaeufig }
 
 #block(breakable: false, {
@@ -143,6 +144,7 @@
     stroke: (x, y) => (top: if y == 0 { 0.6pt + accent } else { none }, bottom: 0.4pt + rule),
     inset: (x: 1.2mm, y: 1.8mm),
     semibold(d.netto.label), semibold(d.netto.value),
+    ..d.leistungen.map(l => (l.label, l.value)).flatten(),
     ..if d.zuschuss != none { (d.zuschuss.label, d.zuschuss.value) } else { () },
     ..if d.sachbezug != none { (d.sachbezug.label, d.sachbezug.value) } else { () },
     semibold(d.auszahlung.label), semibold(d.auszahlung.value),

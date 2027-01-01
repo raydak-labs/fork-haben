@@ -43,12 +43,21 @@ describe.each(RICHTUNGEN)("Konten von %s nach %s", (von, nach) => {
   });
 
   it("Sachbezug im Lohn: Sachzuwendungen, Fahrtkosten und der Erlös aus der Fahrzeug-Gestellung (#2293)", () => {
-    for (const rolle of ["sachzuwendungen", "sachzuwendungenGgf", "fahrtkosten", "kfz", "kfzOhneUst"] as const) {
+    for (const rolle of ["sachzuwendungen", "sachzuwendungenGgf", "fahrtkosten", "kfz", "kfzOhneUst", "verrechnet"] as const) {
       expect(kontoImKontenrahmen(von, nach, LOHN_SACHBEZUG_KONTEN[von][rolle]), rolle).toBe(LOHN_SACHBEZUG_KONTEN[nach][rolle]);
     }
     // Der Erlös mit 19 % USt: SKR03 8611 ↔ SKR04 4947
     expect(kontoImKontenrahmen("SKR03", "SKR04", "8611")).toBe("4947");
     expect(kontoImKontenrahmen("SKR04", "SKR03", "4947")).toBe("8611");
+  });
+
+  it.each([
+    ["Tantieme", "4126", "6026"],
+    ["pauschal versteuerte Leistungen", "4147", "6067"],
+    ["pauschale Steuer darauf", "4196", "6037"],
+  ])("Lohn: %s, SKR03 %s und SKR04 %s", (_, skr03, skr04) => {
+    expect(kontoImKontenrahmen("SKR03", "SKR04", skr03)).toBe(skr04);
+    expect(kontoImKontenrahmen("SKR04", "SKR03", skr04)).toBe(skr03);
   });
 
   it("Aufwand je Kategorie", () => {

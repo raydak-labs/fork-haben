@@ -1,4 +1,4 @@
-import { lohnabrechnung, lohnkonto, type LohnStammdaten, lohnsteuerVorlaeufig } from "@haben/core";
+import { formatEuro, lohnabrechnung, lohnkonto, type LohnStammdaten, lohnsteuerVorlaeufig } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildLohnabrechnungPdf, type LohnabrechnungDocument, lohnabrechnungPdfData } from "./lohnabrechnung.ts";
 import { buildLohnkontoPdf, lohnkontoPdfData } from "./lohnkonto.ts";
@@ -88,6 +88,13 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     ]);
   });
 
+  it("nennt in Steuerklasse VI die Mehrfachbeschäftigung", () => {
+    const d = dokument(GGF);
+    expect(lohnabrechnungPdfData(d).person).toContainEqual({ label: "Mehrfachbeschäftigung", value: "nein" });
+    const sechs = lohnabrechnungPdfData({ ...d, steuer: { ...d.steuer, steuerklasse: 6 } });
+    expect(sechs.person).toContainEqual({ label: "Mehrfachbeschäftigung", value: "ja (Steuerklasse VI)" });
+  });
+
   it("Bezüge mit Art und Wirkung auf die Bruttoentgelte, Abzüge, Netto und Auszahlung (§ 1 Abs. 2 EntgBV)", () => {
     const data = lohnabrechnungPdfData(dokument(GGF));
     expect(data.bezuege).toEqual([{ label: "Geschäftsführergehalt", art: "laufend", steuer: "ja", sv: "nein", gesamt: "ja", value: "6.000,00 €" }]);
@@ -95,6 +102,56 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(data.abzuege.map((z) => z.label)).toEqual(["Lohnsteuer", "Solidaritätszuschlag", "Kirchensteuer"]);
     expect(data.sv).toEqual([{ label: "Sozialversicherung", value: "keine Beiträge (Gesellschafter-Geschäftsführer ohne Versicherungspflicht)" }]);
     expect(data.auszahlung.label).toBe("Auszahlungsbetrag");
+  });
+
+  it("trennt laufende und einmalige Bezüge und Abzüge (§ 1 Abs. 2 Nr. 2 und 3 EntgBV)", () => {
+    const einmalzahlung = { art: "tantieme", bezeichnung: "Tantieme 2025", betrag: 20_000_00, jahresarbeitslohn: 72_000_00, geschaetzt: false } as const;
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten: GGF, geburtsdatum: "1980-04-12", bundesland: "HB", zahltag: "2026-10-28", einmalzahlung });
+    const ohne = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten: GGF, geburtsdatum: "1980-04-12", bundesland: "HB" });
+    if (!r.ok || !ohne.ok) throw new Error("nicht gerechnet");
+    const data = lohnabrechnungPdfData(dokument(GGF, { bestandteile: r.bestandteile, betraege: { ...r, zuschuss: 0, sachbezug: 0 } }));
+    const text = JSON.stringify(data);
+    expect(text).toMatch(/Steuerpflichtiger Arbeitslohn, laufend"[^}]*6\.000,00/);
+    expect(text).toMatch(/Steuerpflichtiger Arbeitslohn, sonstige Bezüge"[^}]*20\.000,00/);
+    expect(data.abzuege).toEqual(lohnabrechnungPdfData(dokument(GGF)).abzuege);
+    expect(data.abzuegeEinmalig[0]).toMatchObject({ label: "Lohnsteuer", value: formatEuro(ohne.lohnsteuer - r.lohnsteuer) });
+    expect(data.hinweis).toContain(`Voraussichtlicher Jahresarbeitslohn ohne die Einmalzahlung: ${formatEuro(72_000_00)}`);
+  });
+
+  it("Leistungen neben dem Gehalt stehen nach dem Netto, ihre Steuer beim Arbeitgeber", () => {
+    const stammdaten = { ...GGF, konfession: null };
+    const r = lohnabrechnung({
+      jahr: 2026,
+      monat: 10,
+      stammdaten,
+      geburtsdatum: "1980-04-12",
+      bundesland: "HB",
+      leistungen: [
+        { art: "internet", betrag: 50_00 },
+        { art: "gutschein", betrag: 44_00 },
+      ],
+    });
+    if (!r.ok) throw new Error(r.meldung);
+    const data = lohnabrechnungPdfData(dokument(stammdaten, { bestandteile: r.bestandteile, betraege: { ...r, zuschuss: 0, sachbezug: 0 } }));
+    expect(data.leistungen).toEqual([{ label: "Internetzuschuss", value: formatEuro(50_00) }]);
+    expect(data.bezuege[1]).toMatchObject({ steuer: "pauschal", sv: "nein", gesamt: "nein" });
+    expect(data.bezuege[2]).toMatchObject({ label: "Gutschein (Sachbezug)", steuer: "nein", value: formatEuro(44_00) });
+    expect(data.brutto).toContainEqual({ label: "Pauschal besteuerte Bezüge (§ 40 Abs. 2 EStG)", value: formatEuro(50_00) });
+    expect(data.arbeitgeber).toEqual([
+      { label: "Pauschale Lohnsteuer (§ 40 Abs. 2 EStG)", value: formatEuro(12_50) },
+      { label: "Solidaritätszuschlag darauf", value: formatEuro(68) },
+    ]);
+  });
+
+  it("Sachbezug: im Brutto und nach dem Netto wieder abgezogen", () => {
+    const leistungen = [{ art: "sachbezug", bezeichnung: "E-Roller", lohnwert: 3_00, umsatzsteuerwert: 12_00 }] as const;
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten: GGF, geburtsdatum: "1980-04-12", bundesland: "HB", leistungen });
+    if (!r.ok) throw new Error(r.meldung);
+    const data = lohnabrechnungPdfData(dokument(GGF, { bestandteile: r.bestandteile, betraege: { ...r, zuschuss: 0, sachbezug: 0 } }));
+    expect(data.bezuege[1]).toMatchObject({ label: "E-Roller", art: "laufend", steuer: "ja", gesamt: "ja", value: formatEuro(3_00) });
+    expect(data.brutto.at(-1)).toEqual({ label: "Gesamtbrutto", value: formatEuro(6003_00) });
+    expect(data.leistungen).toEqual([{ label: "E-Roller, als Sachbezug schon erhalten", value: formatEuro(-3_00) }]);
+    expect(data.auszahlung.value).toBe(formatEuro(r.netto - 3_00));
   });
 
   it("Minijob: pauschal besteuert, Abzug nur der RV-Anteil, Abgaben des Arbeitgebers zur Information", () => {
@@ -187,6 +244,7 @@ describe("Lohnkonto als PDF", () => {
         brutto: 6000_00,
         sachbezug: 0,
         steuerBrutto: 6000_00,
+        sonstigeBezuege: 0,
         steuerfrei: 0,
         pauschalBrutto: 0,
         lohnsteuer: 1200_00,
@@ -225,7 +283,7 @@ describe("Lohnkonto als PDF", () => {
 
   it("Sachbezug Dienstwagen in eigener Spalte neben dem Brutto, mit Hinweis zu Zeitraum, Wert und Entgelt (§ 4 Abs. 2 Nr. 3 LStDV, #2293)", async () => {
     const ohne = lohnkontoPdfData(doc);
-    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nDienstwagen"]);
+    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nSachbezug"]);
     expect(ohne.zeilen[0]?.slice(4, 6)).toEqual(["6.000,00", "0,00"]);
     expect(ohne.hinweise.join(" ")).not.toContain("Sachbezug Dienstwagen:");
     const zeile = { ...konto.zeilen[0]!, brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 };

@@ -1,5 +1,12 @@
-import type { Beschaeftigungsart } from "./lohnabrechnung/index.ts";
-import { type Cents, roundHalfAwayFromZero } from "./money.ts";
+import {
+  ausgezahlteLeistungen,
+  type Beschaeftigungsart,
+  type Bestandteil,
+  pauschaleSteuerGesamt,
+  sachbezugAus,
+  sachbezugLohnwert,
+} from "./lohnabrechnung/index.ts";
+import { type Cents, taxIncluded } from "./money.ts";
 import { ACCOUNTS } from "./kontenplan.ts";
 import type { Kontenrahmen, PostingLine } from "./posting.ts";
 import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
@@ -50,13 +57,28 @@ export const LOHN_KONTEN = {
   },
 } as const satisfies Record<Kontenrahmen, Record<string, string>>;
 
+/**
+ * Aufwandskonten einzelner Lohnbestandteile, DATEV-Kontenrahmen 2026: SKR03 4126 / SKR04 6026 „Tantiemen
+ * Gesellschafter-Geschäftsführer“, 4147 / 6067 „Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer“ für Leistungen
+ * neben dem Gehalt und 4196 / 6037 „Pauschale Steuer für Gesellschafter-Geschäftsführer“ für ihre Steuer. Anders als
+ * LOHN_KONTEN kein Nebenbuch: Die Rückstellung für eine Tantieme bildet und verbraucht eine manuelle Buchung auf demselben
+ * Konto, und Zuwendungen können auch aus einem Beleg kommen, etwa einem Geschenk.
+ */
+export const LOHN_BESTANDTEIL_KONTEN = {
+  SKR03: { tantieme: "4126", leistung: "4147", pauschaleSteuer: "4196" },
+  SKR04: { tantieme: "6026", leistung: "6067", pauschaleSteuer: "6037" },
+} as const satisfies Record<Kontenrahmen, Record<string, string>>;
+
 export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
   SKR03: {
     "4120": "Gehälter",
     "4124": "Geschäftsführergehälter der GmbH-Gesellschafter",
+    "4126": "Tantiemen Gesellschafter-Geschäftsführer",
     "4130": "Gesetzliche soziale Aufwendungen",
     "4144": "Soziale Abgaben für Minijobber",
+    "4147": "Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer",
     "4194": "Pauschale Steuer für Minijobber",
+    "4196": "Pauschale Steuer für Gesellschafter-Geschäftsführer",
     "4195": "Löhne für Minijobs",
     "1740": "Verbindlichkeiten aus Lohn und Gehalt",
     "1741": "Verbindlichkeiten aus Lohn- und Kirchensteuer",
@@ -65,6 +87,9 @@ export const LOHN_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
   SKR04: {
     "6020": "Gehälter",
     "6024": "Geschäftsführergehälter der GmbH-Gesellschafter",
+    "6026": "Tantiemen Gesellschafter-Geschäftsführer",
+    "6037": "Pauschale Steuer für Gesellschafter-Geschäftsführer",
+    "6067": "Freiwillige Zuwendungen an Gesellschafter-Geschäftsführer",
     "6110": "Gesetzliche soziale Aufwendungen",
     "6171": "Soziale Abgaben für Minijobber",
     "6036": "Pauschale Steuer für Minijobber",
@@ -90,6 +115,8 @@ export interface LohnBuchungsAbrechnung {
   pauschsteuer: Cents;
   netto: Cents;
   auszahlung: Cents;
+  /** Einmalzahlungen und Leistungen haben eigene Aufwandskonten; die pauschale Steuer steht nur hier */
+  bestandteile: readonly Bestandteil[];
 }
 
 /*
@@ -98,7 +125,8 @@ export interface LohnBuchungsAbrechnung {
  * Dienstleistungen an Arbeitnehmer“, 4153 / 6073 dasselbe „an Gesellschafter-Geschäftsführer“, 4175 / 6090
  * „Fahrtkostenerstattung Wohnung/Arbeitsstätte“, 8611 / 4947 „Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung
  * 19 % USt“ (Automatikkonto, sonstige betriebliche Erträge) und 8614 / 4949 „Verrechnete sonstige Sachbezüge ohne
- * Umsatzsteuer“. Kein Nebenbuch: Anders als LOHN_KONTEN bleiben die Konten für freie Buchungen offen, etwa für einen
+ * Umsatzsteuer“, 8610 / 4946 „Verrechnete sonstige Sachbezüge“ für den Unterschied zwischen dem Wert eines eingetragenen
+ * Sachbezugs für die Lohnsteuer und dem für die Umsatzsteuer. Kein Nebenbuch: Anders als LOHN_KONTEN bleiben die Konten für freie Buchungen offen, etwa für einen
  * Gutschein an Beschäftigte auf 4152.
  *
  * Die Überlassung des Fahrzeugs an Beschäftigte ist eine Leistung gegen Arbeitsleistung. Bemessen nach den lohnsteuerlichen
@@ -110,8 +138,8 @@ export interface LohnBuchungsAbrechnung {
  * BStBl I S. 197), der Sachbezug der Abrechnung ist dann zu niedrig.
  */
 export const LOHN_SACHBEZUG_KONTEN = {
-  SKR03: { sachzuwendungen: "4152", sachzuwendungenGgf: "4153", fahrtkosten: "4175", kfz: "8611", kfzOhneUst: "8614" },
-  SKR04: { sachzuwendungen: "6072", sachzuwendungenGgf: "6073", fahrtkosten: "6090", kfz: "4947", kfzOhneUst: "4949" },
+  SKR03: { sachzuwendungen: "4152", sachzuwendungenGgf: "4153", fahrtkosten: "4175", kfz: "8611", kfzOhneUst: "8614", verrechnet: "8610" },
+  SKR04: { sachzuwendungen: "6072", sachzuwendungenGgf: "6073", fahrtkosten: "6090", kfz: "4947", kfzOhneUst: "4949", verrechnet: "4946" },
 } as const satisfies Record<Kontenrahmen, Record<string, string>>;
 
 export const LOHN_SACHBEZUG_KONTO_NAMEN: Record<Kontenrahmen, Record<string, string>> = {
@@ -119,6 +147,7 @@ export const LOHN_SACHBEZUG_KONTO_NAMEN: Record<Kontenrahmen, Record<string, str
     "4152": "Sachzuwendungen und Dienstleistungen an Arbeitnehmer",
     "4153": "Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer",
     "4175": "Fahrtkostenerstattung - Wohnung/Arbeitsstätte",
+    "8610": "Verrechnete sonstige Sachbezüge",
     "8611": "Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt",
     "8614": "Verrechnete sonstige Sachbezüge ohne Umsatzsteuer",
   },
@@ -126,6 +155,7 @@ export const LOHN_SACHBEZUG_KONTO_NAMEN: Record<Kontenrahmen, Record<string, str
     "6072": "Sachzuwendungen und Dienstleistungen an Arbeitnehmer",
     "6073": "Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer",
     "6090": "Fahrtkostenerstattung Wohnung/Arbeitsstätte",
+    "4946": "Verrechnete sonstige Sachbezüge",
     "4947": "Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt",
     "4949": "Verrechnete sonstige Sachbezüge ohne Umsatzsteuer",
   },
@@ -137,7 +167,7 @@ export interface LohnSachbezug {
   sachbezugKfz: Cents;
   /** Steuerfreier Zuschuss zu den Fahrten zur Arbeit, etwa ein Jobticket (§ 3 Nr. 15 EStG); mit dem Lohn ausgezahlt */
   fahrtkostenzuschuss: Cents;
-  /** Kleinunternehmer im abgerechneten Monat: Sachbezug ohne Umsatzsteuer (§ 19 Abs. 1 UStG) */
+  /** Kleinunternehmer im abgerechneten Monat: jeder Sachbezug ohne Umsatzsteuer (§ 19 Abs. 1 UStG) */
   kleinunternehmer: boolean;
 }
 
@@ -149,12 +179,14 @@ const soll = (account: string, amount: Cents): PostingLine => ({ account, debit:
 const haben = (account: string, amount: Cents): PostingLine => ({ account, debit: 0, credit: amount, taxCode: null });
 const betrag = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
+const tantiemen = (a: LohnBuchungsAbrechnung): Cents => a.bestandteile.filter((b) => b.sonstigerBezug?.art === "tantieme").reduce((s, b) => s + b.betrag, 0);
+
 /** Was sich an der Abrechnung nicht buchen lässt; null = buchbar */
 function nichtBuchbar(a: LohnBuchungsAbrechnung, rechtsform: Rechtsform, sb: LohnSachbezug): string | null {
   const werte = [a.brutto, a.lohnsteuer, a.soli, a.kirchensteuer, a.svArbeitnehmer, a.svArbeitgeber, a.pauschsteuer, a.netto, a.auszahlung];
   if (![...werte, sb.sachbezugKfz, sb.fahrtkostenzuschuss].every(betrag)) return "Die Abrechnung enthält ungültige Beträge.";
-  if (sb.sachbezugKfz + sb.fahrtkostenzuschuss > a.brutto)
-    return "Sachbezug Dienstwagen und Fahrtkostenzuschuss sind Teil des Bruttos und können zusammen nicht höher sein.";
+  if (sb.sachbezugKfz + sachbezugLohnwert(a.bestandteile) + sb.fahrtkostenzuschuss + tantiemen(a) > a.brutto)
+    return "Tantieme, Sachbezug und Fahrtkostenzuschuss sind Teil des Bruttos und können zusammen nicht höher sein.";
   if (a.brutto - a.lohnsteuer - a.soli - a.kirchensteuer - a.svArbeitnehmer !== a.netto)
     return "Brutto, Abzüge und Netto der Abrechnung passen nicht zusammen.";
   if (a.pauschsteuer > a.svArbeitgeber || (a.pauschsteuer > 0 && a.art !== "minijob")) return "Eine Pauschsteuer gibt es nur im Minijob.";
@@ -162,30 +194,32 @@ function nichtBuchbar(a: LohnBuchungsAbrechnung, rechtsform: Rechtsform, sb: Loh
     return "Einen Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG; im Einzelunternehmen ist der Lohn des Inhabers eine Entnahme.";
   }
   // Ein Zuschuss zur privaten Kranken- und Pflegeversicherung gehört auf ein eigenes Konto; rechnen kann Haben ihn noch nicht
-  if (sb.sachbezugKfz === 0 && a.auszahlung > a.netto)
+  const nachNetto = a.netto + ausgezahlteLeistungen(a.bestandteile) - sachbezugLohnwert(a.bestandteile);
+  if (sb.sachbezugKfz === 0 && a.auszahlung > nachNetto)
     return "Eine Auszahlung über das Netto hinaus (Zuschuss zur Krankenversicherung) ist in der Buchung nicht unterstützt.";
-  if (a.auszahlung !== a.netto - sb.sachbezugKfz) return "Die Auszahlung muss das Netto abzüglich des Sachbezugs Dienstwagen sein.";
+  if (a.auszahlung !== nachNetto - sb.sachbezugKfz) return "Die Auszahlung muss das Netto abzüglich des Sachbezugs Dienstwagen sein.";
   return null;
 }
 
 /**
- * Erlös aus dem Sachbezug Dienstwagen: herausgerechnete Umsatzsteuer, kaufmännisch gerundet wie die freie Buchung
+ * Erlös aus dem Sachbezug: herausgerechnete Umsatzsteuer, kaufmännisch gerundet wie die freie Buchung
  * (freieBuchungPosting); Netto und Steuer tragen den Steuerschlüssel, damit die Voranmeldung sie in Kz 81 zählt. Als
- * Kleinunternehmer der ganze Wert ohne Steuer.
+ * Kleinunternehmer der ganze Wert ohne Steuer. Ein eingetragener Sachbezug zählt mit seinem eigenen, meist höheren Wert für
+ * die Umsatzsteuer; der Unterschied zum Lohnwert gleicht sich aus, den Gewinn mindert so nur die Umsatzsteuer.
  */
-function sachbezugErloes(sb: LohnSachbezug, kontenrahmen: Kontenrahmen): PostingLine[] {
+function sachbezugErloes(a: LohnBuchungsAbrechnung, sb: LohnSachbezug, kontenrahmen: Kontenrahmen): PostingLine[] {
   const k = LOHN_SACHBEZUG_KONTEN[kontenrahmen];
-  if (sb.kleinunternehmer) return [haben(k.kfzOhneUst, sb.sachbezugKfz)];
-  const steuer = roundHalfAwayFromZero((sb.sachbezugKfz * 1900) / 11_900);
-  return [
-    { ...haben(k.kfz, sb.sachbezugKfz - steuer), taxCode: "USt19" },
-    { ...haben(ACCOUNTS[kontenrahmen].ust[1900], steuer), taxCode: "USt19" },
-  ];
+  const { lohnwert, umsatzsteuerwert } = sachbezugAus(a.bestandteile) ?? { lohnwert: 0, umsatzsteuerwert: 0 };
+  const erloes = sb.sachbezugKfz + umsatzsteuerwert;
+  const unterschied = [soll(k.verrechnet, Math.max(0, umsatzsteuerwert - lohnwert)), haben(k.verrechnet, Math.max(0, lohnwert - umsatzsteuerwert))];
+  if (sb.kleinunternehmer) return [...unterschied, haben(k.kfzOhneUst, erloes)];
+  const steuer = taxIncluded(erloes, 1900);
+  return [...unterschied, { ...haben(k.kfz, erloes - steuer), taxCode: "USt19" }, { ...haben(ACCOUNTS[kontenrahmen].ust[1900], steuer), taxCode: "USt19" }];
 }
 
 /**
  * Buchungssatz einer Abrechnung: Aufwand an Verbindlichkeiten, ohne Steuerschlüssel (Lohn ist keine Leistung im Sinne des
- * UStG). Zeilen mit 0 € entfallen. Mit Sachbezug Dienstwagen bzw. Fahrtkostenzuschuss (#3052) gehen diese Teile des Bruttos
+ * UStG). Zeilen mit 0 € entfallen. Mit Sachbezug bzw. Fahrtkostenzuschuss (#3052) gehen diese Teile des Bruttos
  * auf eigene Konten; der Sachbezug ist zugleich ein Erlös mit Umsatzsteuer und mindert die Auszahlung.
  */
 export function lohnBuchung(
@@ -198,18 +232,24 @@ export function lohnBuchung(
   if (fehler) return { ok: false, meldung: fehler };
   const k = LOHN_KONTEN[kontenrahmen];
   const s = LOHN_SACHBEZUG_KONTEN[kontenrahmen];
+  const sachbezug = sb.sachbezugKfz + sachbezugLohnwert(a.bestandteile);
   const minijob = a.art === "minijob";
   const aufwand = a.art === "ggf" ? k.ggf : minijob ? k.minijob : k.gehaelter;
+  const pauschal = pauschaleSteuerGesamt(a.bestandteile);
+  const zusatz = LOHN_BESTANDTEIL_KONTEN[kontenrahmen];
   const lines = [
-    soll(aufwand, a.brutto - sb.sachbezugKfz - sb.fahrtkostenzuschuss),
-    soll(a.art === "ggf" ? s.sachzuwendungenGgf : s.sachzuwendungen, sb.sachbezugKfz),
+    soll(aufwand, a.brutto - tantiemen(a) - sachbezug - sb.fahrtkostenzuschuss),
+    soll(zusatz.tantieme, tantiemen(a)),
+    soll(zusatz.leistung, ausgezahlteLeistungen(a.bestandteile)),
+    soll(zusatz.pauschaleSteuer, pauschal),
+    soll(a.art === "ggf" ? s.sachzuwendungenGgf : s.sachzuwendungen, sachbezug),
     soll(s.fahrtkosten, sb.fahrtkostenzuschuss),
     soll(minijob ? k.minijobSozial : k.sozial, a.svArbeitgeber - a.pauschsteuer),
     soll(k.minijobPauschsteuer, a.pauschsteuer),
     haben(k.verbLohn, a.auszahlung),
-    haben(k.verbLohnsteuer, a.lohnsteuer + a.soli + a.kirchensteuer),
+    haben(k.verbLohnsteuer, a.lohnsteuer + a.soli + a.kirchensteuer + pauschal),
     haben(k.verbSv, a.svArbeitnehmer + a.svArbeitgeber),
-    ...(sb.sachbezugKfz > 0 ? sachbezugErloes(sb, kontenrahmen) : []),
+    ...sachbezugErloes(a, sb, kontenrahmen),
   ];
   return { ok: true, lines: lines.filter((l) => l.debit !== 0 || l.credit !== 0) };
 }
