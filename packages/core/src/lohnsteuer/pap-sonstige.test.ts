@@ -5,8 +5,9 @@ import { type LohnsteuerSonstigeEingabe, lohnsteuerSonstigerBezug } from "./inde
 /**
  * Vergleichswerte aus dem amtlichen PAP-XML selbst: `Lohnsteuer2025.xml` und `Lohnsteuer2026.xml` maschinell in eine
  * Java-Klasse umgesetzt (jedes EVAL, IF und EXECUTE wörtlich, `BigDecimal` wie vom BMF vorausgesetzt) und mit Zufallsfällen
- * ausgeführt. Von 20.000 Fällen je Jahr, alle ohne Abweichung, steht hier eine Auswahl je Steuerklasse und
- * Krankenversicherung samt den Grenzfällen beim Solidaritätszuschlag. Es sind keine Antworten der Schnittstelle des BMF.
+ * ausgeführt. Von 20.000 Fällen je Jahr und noch einmal so vielen mit Altersentlastungsbetrag, alle ohne Abweichung, steht
+ * hier eine Auswahl je Steuerklasse und Krankenversicherung samt den Grenzfällen beim Solidaritätszuschlag. Es sind keine
+ * Antworten der Schnittstelle des BMF.
  */
 type Fall = { eingabe: LohnsteuerSonstigeEingabe; STS: number; SOLZS: number; BKS: number };
 const faelle = (jahr: number): Fall[] => JSON.parse(readFileSync(new URL(`../../test-fixtures/lohnsteuer/sonstige-${jahr}.json`, import.meta.url), "utf8"));

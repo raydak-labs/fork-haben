@@ -80,6 +80,13 @@ describe("Einmalzahlung (§ 39b Abs. 3 EStG)", () => {
     expect([r.lohnsteuer, r.soli]).toEqual([1902_91 + 8400_00, 24_64 + 462_00]);
   });
 
+  it("zieht den Altersentlastungsbetrag auch bei der Einmalzahlung ab (§ 39b Abs. 3 EStG), nicht vom Brutto", () => {
+    // PAP-XML 2026 wie oben, dazu ALTER1 = 1 und AJAHR 2025: STS 8.307,00 €, SOLZS 456,88 €; laufend 1.268,58 € (BMF)
+    const r = rechne(eingabe({ geburtsdatum: "1960-05-17" }));
+    expect(r.bestandteile[1]!.sonstigerBezug).toMatchObject({ lohnsteuer: 8307_00, soli: 456_88, kirchensteuer: 747_63 });
+    expect(r).toMatchObject({ brutto: 26_000_00, steuerBrutto: 26_000_00, lohnsteuer: 1268_58 + 8307_00 });
+  });
+
   it("rechnet sie neben dem Sachbezug Dienstwagen: im Brutto, aber nicht ausgezahlt", () => {
     const stammdaten: LohnStammdaten = { ...GGF, dienstwagen: { listenpreis: 40_000_00, antrieb: "verbrenner", entfernungKm: 0, ab: "2026-01-01", bis: null } };
     const r = rechne(eingabe({ stammdaten }));

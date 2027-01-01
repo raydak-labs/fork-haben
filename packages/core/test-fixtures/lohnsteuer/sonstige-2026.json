@@ -94,5 +94,17 @@
   {"eingabe": {"STKL": 2, "JRE4": 1368025, "SONSTB": 15987, "R": 0, "KRV": 1, "PKV": 1, "ALV": 1, "ZKF": 2000, "PKPV": 88409, "PKPVAGZ": 1840}, "STS": 0, "SOLZS": 0, "BKS": 0},
   {"eingabe": {"STKL": 1, "JRE4": 611433, "SONSTB": 16310, "R": 0, "KRV": 0, "PKV": 0, "ALV": 1, "ZKF": 2000, "KVZ": 245, "PVS": 0, "PVZ": 1}, "STS": 0, "SOLZS": 0, "BKS": 0},
   {"eingabe": {"STKL": 2, "JRE4": 334155, "SONSTB": 287177, "R": 0, "KRV": 0, "PKV": 0, "ALV": 1, "ZKF": 1500, "KVZ": 170, "PVS": 0, "PVZ": 0, "PVA": 1}, "STS": 0, "SOLZS": 0, "BKS": 0},
-  {"eingabe": {"STKL": 4, "JRE4": 2103452, "SONSTB": 6884, "R": 1, "KRV": 0, "PKV": 1, "ALV": 0, "ZKF": 500, "PKPV": 65828, "PKPVAGZ": 0}, "STS": 0, "SOLZS": 0, "BKS": 0}
+  {"eingabe": {"STKL": 4, "JRE4": 2103452, "SONSTB": 6884, "R": 1, "KRV": 0, "PKV": 1, "ALV": 0, "ZKF": 500, "PKPV": 65828, "PKPVAGZ": 0}, "STS": 0, "SOLZS": 0, "BKS": 0},
+  {"eingabe": {"STKL": 4, "JRE4": 1400899, "SONSTB": 1352597, "R": 0, "KRV": 0, "PKV": 0, "ALV": 1, "ZKF": 2000, "KVZ": 0, "PVS": 0, "PVZ": 0, "PVA": 0, "ALTER1": 1, "AJAHR": 2004}, "STS": 141900, "SOLZS": 0, "BKS": 0},
+  {"eingabe": {"STKL": 3, "JRE4": 4425067, "SONSTB": 802128, "R": 1, "KRV": 0, "PKV": 1, "ALV": 1, "ZKF": 2000, "PKPV": 31363, "ALTER1": 1, "AJAHR": 2026, "PKPVAGZ": 29999}, "STS": 182200, "SOLZS": 0, "BKS": 182200},
+  {"eingabe": {"STKL": 6, "JRE4": 9019382, "SONSTB": 43665, "R": 0, "KRV": 1, "PKV": 0, "ALV": 1, "KVZ": 290, "PVS": 1, "PVZ": 0, "PVA": 0, "ALTER1": 1, "AJAHR": 2026}, "STS": 18400, "SOLZS": 1012, "BKS": 0},
+  {"eingabe": {"STKL": 1, "JRE4": 20187435, "SONSTB": 337281, "R": 0, "KRV": 0, "PKV": 1, "ALV": 0, "ZKF": 2000, "PKPV": 19412, "ALTER1": 1, "AJAHR": 2023, "PKPVAGZ": 0}, "STS": 141600, "SOLZS": 7788, "BKS": 0},
+  {"eingabe": {"STKL": 1, "JRE4": 1722759, "SONSTB": 1328350, "R": 0, "KRV": 1, "PKV": 0, "ALV": 1, "ZKF": 0, "KVZ": 245, "PVS": 0, "PVZ": 0, "PVA": 2, "ALTER1": 1, "AJAHR": 2025}, "STS": 283500, "SOLZS": 0, "BKS": 0},
+  {"eingabe": {"STKL": 2, "JRE4": 2520849, "SONSTB": 18367071, "R": 0, "KRV": 0, "PKV": 1, "ALV": 0, "ZKF": 1500, "PKPV": 57637, "ALTER1": 1, "AJAHR": 2026, "PKPVAGZ": 2513}, "STS": 6727700, "SOLZS": 370023, "BKS": 0},
+  {"eingabe": {"STKL": 5, "JRE4": 2801849, "SONSTB": 18113822, "R": 0, "KRV": 0, "PKV": 1, "ALV": 1, "PKPV": 73618, "ALTER1": 1, "AJAHR": 2010, "PKPVAGZ": 21397}, "STS": 7292700, "SOLZS": 401098, "BKS": 0},
+  {"eingabe": {"STKL": 6, "JRE4": 0, "SONSTB": 91001, "R": 1, "KRV": 0, "PKV": 1, "ALV": 1, "PKPV": 72707, "ALTER1": 1, "AJAHR": 2023, "PKPVAGZ": 18160}, "STS": 9700, "SOLZS": 0, "BKS": 9700},
+  {"eingabe": {"STKL": 3, "JRE4": 5918110, "SONSTB": 602, "R": 1, "KRV": 1, "PKV": 0, "ALV": 0, "ZKF": 0, "KVZ": 170, "PVS": 1, "PVZ": 1, "ALTER1": 1, "AJAHR": 2010}, "STS": 200, "SOLZS": 0, "BKS": 200},
+  {"eingabe": {"STKL": 4, "JRE4": 1325387, "SONSTB": 9614803, "R": 1, "KRV": 0, "PKV": 1, "ALV": 1, "ZKF": 500, "PKPV": 74895, "ALTER1": 1, "AJAHR": 2019, "PKPVAGZ": 40703}, "STS": 2824500, "SOLZS": 155347, "BKS": 2824500},
+  {"eingabe": {"STKL": 2, "JRE4": 4059254, "SONSTB": 1236483, "R": 0, "KRV": 0, "PKV": 0, "ALV": 0, "ZKF": 0, "KVZ": 0, "PVS": 0, "PVZ": 1, "ALTER1": 1, "AJAHR": 2008}, "STS": 286300, "SOLZS": 0, "BKS": 0},
+  {"eingabe": {"STKL": 5, "JRE4": 101681, "SONSTB": 712538, "R": 0, "KRV": 0, "PKV": 0, "ALV": 1, "KVZ": 245, "PVS": 1, "PVZ": 0, "PVA": 3, "ALTER1": 1, "AJAHR": 2023}, "STS": 65100, "SOLZS": 0, "BKS": 0}
 ]
