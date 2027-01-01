@@ -1,4 +1,5 @@
 import type { Cents } from "../money.ts";
+import { mre4alte } from "./altersentlastung.ts";
 import { alsGanzzahl, type Dezimal, ganzzahl, geteilt, groesser, groesster, mal, minus, NULL, plus, runden } from "./dezimal.ts";
 import { mlstjahr, mztabfb, type PapEingabe, type PapJahr, upevp, ZAHL100 } from "./pap.ts";
 
@@ -7,9 +8,9 @@ import { mlstjahr, mztabfb, type PapEingabe, type PapJahr, upevp, ZAHL100 } from
  * etwa eine Tantieme) nach § 39b Abs. 3 EStG: Jahressteuer mit dem Bezug minus Jahressteuer ohne ihn.
  *
  * MSONST mit MOSONST, MRE4SONST, STSMIN und MSOLZSTS (PAP 2026 Seiten 33 bis 37, im PAP 2025 dieselbe Rechnung), von Hand
- * übertragen wie `pap.ts` und mit denselben Grenzen: ohne Versorgungsbezüge, Altersentlastungsbetrag, Jahresfreibetrag und
- * -hinzurechnungsbetrag, Faktorverfahren und Vermögensbeteiligungen. Entschädigungen (§ 24 Nr. 1 EStG, im PAP JRE4ENT
- * und SONSTENT) rechnet der PAP ohne Vorsorgepauschale; auch sie fehlen.
+ * übertragen wie `pap.ts` und mit denselben Grenzen: ohne Versorgungsbezüge, Jahresfreibetrag und -hinzurechnungsbetrag,
+ * Faktorverfahren und Vermögensbeteiligungen. Entschädigungen (§ 24 Nr. 1 EStG, im PAP JRE4ENT und SONSTENT) rechnet
+ * der PAP ohne Vorsorgepauschale; auch sie fehlen.
  */
 
 export interface PapSonstigeEingabe {
@@ -32,12 +33,13 @@ export interface PapSonstigeAusgabe {
   BKS: Cents;
 }
 
-/** MOSONST und MRE4SONST mit MLSTJAHR: Jahressteuer in Euro auf einen Jahresarbeitslohn in Cent, ohne und mit Kinderfreibeträgen */
+/** MOSONST und MRE4SONST mit MRE4ALTE und MLSTJAHR: Jahressteuer in Euro auf einen Jahresarbeitslohn in Cent, ohne und mit Kinderfreibeträgen */
 function jahressteuer(e: PapEingabe, jahreslohn: Cents, p: PapJahr): { ohneKinder: Dezimal; mitKindern: Dezimal; KZTAB: 1 | 2 } {
   const ZRE4J = geteilt(ganzzahl(jahreslohn), ZAHL100, 2, "ab");
-  const { ZTABFB, KZTAB, KFB } = mztabfb(e, ZRE4J, p);
+  const ZRE4 = groesster(minus(ZRE4J, mre4alte(e, ZRE4J)), NULL);
+  const { ZTABFB, KZTAB, KFB } = mztabfb(e, ZRE4, p);
   const VSP = upevp(e, ZRE4J, p);
-  const steuer = (freibetraege: Dezimal) => mlstjahr(e, ZRE4J, freibetraege, KZTAB, VSP, p);
+  const steuer = (freibetraege: Dezimal) => mlstjahr(e, ZRE4, freibetraege, KZTAB, VSP, p);
   return { ohneKinder: steuer(ZTABFB), mitKindern: steuer(plus(ZTABFB, KFB)), KZTAB };
 }
 
